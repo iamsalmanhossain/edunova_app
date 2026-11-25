@@ -11,23 +11,38 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { teacherApi } from '../../../services/portalApis';
 import { Colors } from '../../../constants/brand';
 import { ArrowLeft, Upload, Check } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 
 export default function CreateDiaryEntry() {
+  const [semester, setSemester] = useState(6);
+  const [selectedSubjectId, setSelectedSubjectId] = useState('');
   const [chapter, setChapter] = useState('');
   const [topicsCovered, setTopicsCovered] = useState('');
   const [nextClassPlan, setNextClassPlan] = useState('');
-  const [notesUrl, setNotesUrl] = useState('https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf');
+  const [notesUrl, setNotesUrl] = useState('');
   const [hasExam, setHasExam] = useState(false);
   const [examTitle, setExamTitle] = useState('');
   const [examDate, setExamDate] = useState('');
   const [syllabus, setSyllabus] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const { data: subjectsData } = useQuery({
+    queryKey: ['teacher-marks-subjects', semester],
+    queryFn: () => teacherApi.getMarksSubjects(semester),
+  });
+
+  const subjects = subjectsData?.data || [];
+  const activeSubjectId = selectedSubjectId || subjects[0]?.id || '';
+
   const handlePublish = async () => {
+    if (!activeSubjectId) {
+      Alert.alert('Missing Subject', 'Please select a subject for this diary entry.');
+      return;
+    }
     if (!chapter || !topicsCovered) {
       Alert.alert('Missing Info', 'Please enter chapter title and topics covered.');
       return;
@@ -36,18 +51,18 @@ export default function CreateDiaryEntry() {
     setLoading(true);
     try {
       await teacherApi.createDiary({
-        subjectCode: '66661',
-        subjectName: 'Database Management Systems',
-        semester: 6,
-        entryDate: new Date().toISOString().split('T')[0],
+        subjectId: activeSubjectId,
+        semester,
+        date: new Date().toISOString().split('T')[0],
         chapter,
-        topicsCovered,
-        nextClassPlan,
-        notesUrl,
-        hasExamAnnouncement: hasExam,
+        topicsTaught: topicsCovered,
+        nextClassPlan: nextClassPlan || undefined,
+        classNoteUrl: notesUrl || undefined,
+        classNoteTitle: chapter,
+        hasExam,
         examTitle: hasExam ? examTitle : undefined,
         examDate: hasExam ? examDate : undefined,
-        syllabus: hasExam ? syllabus : undefined,
+        examSyllabus: hasExam ? syllabus : undefined,
       });
 
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
