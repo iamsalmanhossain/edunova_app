@@ -5,11 +5,12 @@ import {
   ScrollView,
   TouchableOpacity,
   SafeAreaView,
-  Alert,
+  Platform,
 } from 'react-native';
 import { useAuthStore } from '../../store/authStore';
 import { Colors } from '../../constants/brand';
 import { InstitutePickerModal } from '../../components/ui/InstitutePickerModal';
+import { CustomAlertModal } from '../../components/ui/CustomAlertModal';
 import {
   GraduationCap,
   Building2,
@@ -23,20 +24,19 @@ import * as Haptics from 'expo-haptics';
 export default function TeacherProfile() {
   const { user, currentInstitute, activeShift, setActiveShift, logout } = useAuthStore();
   const [showInstituteModal, setShowInstituteModal] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
-  const handleLogout = async () => {
-    Alert.alert('Sign Out', 'Sign out of faculty portal?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          router.replace('/(auth)/login');
-        },
-      },
-    ]);
+  const handleLogout = () => {
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = async () => {
+    setShowLogoutModal(false);
+    await logout();
+    if (Platform.OS !== 'web') {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    }
+    router.replace('/(auth)/login');
   };
 
   return (
@@ -80,10 +80,10 @@ export default function TeacherProfile() {
                 {user?.name || 'Engr. Rafiqul Islam'}
               </Text>
               <Text style={{ fontSize: 13, color: '#a7f3d0', marginTop: 2 }}>
-                {user?.designation || 'Head of Department'}
+                {user?.teacherProfile?.designation || 'Faculty Member'}
               </Text>
               <Text style={{ fontSize: 12, color: '#e2e8f0', marginTop: 2 }}>
-                Dept: {user?.department || 'CST'} • Institute Code: {currentInstitute.code}
+                Dept: {user?.teacherProfile?.department?.name || 'CST'} • Institute Code: {user?.teacherProfile?.institute?.code || currentInstitute.code}
               </Text>
             </View>
           </View>
@@ -193,6 +193,16 @@ export default function TeacherProfile() {
         <InstitutePickerModal
           visible={showInstituteModal}
           onClose={() => setShowInstituteModal(false)}
+        />
+        <CustomAlertModal
+          visible={showLogoutModal}
+          title="Sign Out"
+          message="Sign out of the faculty portal?"
+          variant="error"
+          cancelText="Cancel"
+          buttonText="Sign Out"
+          onConfirm={confirmLogout}
+          onClose={() => setShowLogoutModal(false)}
         />
       </ScrollView>
     </SafeAreaView>
