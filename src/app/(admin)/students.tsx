@@ -79,7 +79,7 @@ export default function AdminStudents() {
         </ScrollView>
 
         {/* List */}
-        {(data?.students || (Array.isArray(data) ? data : [])).map((s: any) => (
+        {(data?.data || []).map((s) => (
           <View
             key={s.id}
             style={{
@@ -94,12 +94,12 @@ export default function AdminStudents() {
               justifyContent: 'space-between',
             }}
           >
-            <View>
+            <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: Colors.text.primary }}>
                 {s.name}
               </Text>
               <Text style={{ fontSize: 12, color: Colors.text.muted, marginTop: 2 }}>
-                Roll: {s.rollNo} • Reg: {s.registrationNo}
+                Roll: {s.studentProfile?.rollNo || 'N/A'} • Reg: {s.studentProfile?.registrationNo || 'N/A'}
               </Text>
               <Text style={{ fontSize: 11, color: Colors.text.secondary, marginTop: 2 }}>
                 {s.email}
@@ -109,11 +109,11 @@ export default function AdminStudents() {
             <View style={{ alignItems: 'flex-end' }}>
               <View style={{ backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
                 <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.primary.deepForest }}>
-                  {s.department} (Sem {s.semester})
+                  {s.studentProfile?.department?.code || 'DEPT'} (Sem {s.studentProfile?.semester || 1})
                 </Text>
               </View>
               <Text style={{ fontSize: 10, color: Colors.text.muted, marginTop: 4 }}>
-                {s.shift === 'FIRST_SHIFT' ? '1st Shift' : '2nd Shift'}
+                {s.studentProfile?.shift === 'SECOND_SHIFT' ? '2nd Shift' : '1st Shift'}
               </Text>
             </View>
           </View>
