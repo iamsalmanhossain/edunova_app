@@ -143,3 +143,147 @@ export interface PendingTeacherQueueItem {
 export interface PendingTeachersResponse {
   teachers: PendingTeacherQueueItem[];
 }
+
+export interface UpdateTeacherPayload {
+  name?: string;
+  phone?: string;
+  teacherProfile?: {
+    designation?: string;
+    shift?: string;
+    qualification?: string;
+    bio?: string;
+    departmentId?: string;
+  };
+}
+
+export interface AdminStudentProfile {
+  id: string;
+  rollNo: string;
+  registrationNo: string;
+  semester: number;
+  shift: string;
+  session?: string | null;
+  bloodGroup?: string | null;
+  guardianName?: string | null;
+  guardianPhone?: string | null;
+  address?: string | null;
+  department?: {
+    id: string;
+    name: string;
+    code: string;
+  } | null;
+  institute?: {
+    id: string;
+    name: string;
+    code: string;
+  } | null;
+}
+
+export interface AdminStudentItem {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  avatarUrl?: string | null;
+  status: UserAccountStatus;
+  createdAt?: string;
+  studentProfile?: AdminStudentProfile | null;
+}
+
+export interface AdminStudentsResponse {
+  success: boolean;
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  data: AdminStudentItem[];
+}
+
+export interface QueryAdminStudentsParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: UserAccountStatus;
+  departmentId?: string;
+  semester?: number;
+  shift?: 'FIRST' | 'SECOND' | 'FIRST_SHIFT' | 'SECOND_SHIFT';
+  session?: string;
+  rollNo?: string;
+}
+
+export interface UpdateStudentPayload {
+  name?: string;
+  phone?: string;
+  studentProfile?: {
+    rollNo?: string;
+    registrationNo?: string;
+    semester?: number;
+    shift?: string;
+    session?: string;
+    bloodGroup?: string;
+    guardianName?: string;
+    guardianPhone?: string;
+    address?: string;
+    departmentId?: string;
+  };
+}
+
+export interface AuditLogActor {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+export interface AuditLogItem {
+  id: string;
+  actorId?: string | null;
+  action: string;
+  entityType?: string | null;
+  entityId?: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  createdAt: string;
+  actor?: AuditLogActor | null;
+}
+
+export interface AuditLogsResponse {
+  success: boolean;
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  data: AuditLogItem[];
+}
+
+export interface QueryAuditLogsParams {
+  page?: number;
+  limit?: number;
+  action?: string;
+  actorId?: string;
+}
+
+export interface MasterDepartment {
+  id: string;
+  name: string;
+  code: string;
+  institutesCount?: number;
+}
+
+export interface MasterSubject {
+  id: string;
+  name: string;
+  code: string;
+  semester: number;
+  credit: number;
+  departmentId: string;
+  department?: {
+    id: string;
+    name: string;
+    code: string;
+  };
+}
