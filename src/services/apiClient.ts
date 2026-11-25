@@ -130,3 +130,134 @@ export async function fetchClient<T = unknown>(
   if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
+  if (!headers.has('Accept')) {
+    headers.set('Accept', 'application/json');
+  }
+
+  if (!options.skipAuth) {
+    const token = await secureStorage.getAccessToken();
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+  }
+
+  const targetUrl = makeUrl(endpoint);
+  const timeoutMs = options.timeout ?? 20000;
+
+  let controller: AbortController | undefined;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  let signal = options.signal;
+
+  if (!signal && typeof AbortController !== 'undefined') {
+    controller = new AbortController();
+    signal = controller.signal;
+    timeoutId = setTimeout(() => controller?.abort(), timeoutMs);
+  }
+
+  try {
+    const response = await fetch(targetUrl, {
+      ...options,
+      headers,
+      signal,
+    });
+
+    if (
+      response.status === 401 &&
+      !options.skipAuth &&
+      (options.retryCount || 0) < 1 &&
+      !endpoint.includes('/auth/refresh') &&
+      !endpoint.includes('/auth/login') &&
+      !endpoint.includes('/auth/logout') &&
+      !endpoint.includes('/auth/administrator/login')
+    ) {
+      const newToken = await refreshAccessToken();
+      if (newToken) {
+        headers.set('Authorization', `Bearer ${newToken}`);
+        return fetchClient<T>(endpoint, {
+          ...options,
+          headers,
+          retryCount: (options.retryCount || 0) + 1,
+        });
+      }
+    }
+
+    return await parseResponse<T>(response);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
+
+export const apiClient = {
+  get: <T = unknown>(endpoint: string, options?: RequestOptions) =>
+    fetchClient<T>(endpoint, { ...options, method: 'GET' }),
+
+  post: <T = unknown>(endpoint: string, body?: unknown, options?: RequestOptions) =>
+    fetchClient<T>(endpoint, {
+      ...options,
+      method: 'POST',
+      body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
+    }),
+
+  put: <T = unknown>(endpoint: string, body?: unknown, options?: RequestOptions) =>
+    fetchClient<T>(endpoint, {
+      ...options,
+      method: 'PUT',
+      body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
+    }),
+
+  patch: <T = unknown>(endpoint: string, body?: unknown, options?: RequestOptions) =>
+    fetchClient<T>(endpoint, {
+      ...options,
+      method: 'PATCH',
+      body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
+    }),
+
+  delete: <T = unknown>(endpoint: string, options?: RequestOptions) =>
+    fetchClient<T>(endpoint, { ...options, method: 'DELETE' }),
+
+  getBlob: async (endpoint: string, options?: RequestOptions): Promise<Blob> => {
+    const headers = new Headers(options?.headers || {});
+    if (!options?.skipAuth && !headers.has('Authorization')) {
+      const token = await secureStorage.getAccessToken();
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    const url = makeUrl(endpoint);
+    const res = await fetch(url, { ...options, headers, method: 'GET' });
+
+    if (res.status === 401 && !options?.skipAuth && (options?.retryCount || 0) < 1) {
+      const refreshedToken = await refreshAccessToken();
+      if (refreshedToken) {
+        return apiClient.getBlob(endpoint, {
+          ...options,
+          retryCount: (options?.retryCount || 0) + 1,
+        });
+      }
+    }
+
+    if (res.status === 204) {
+      throw new Error('The requested report has no content available (Status 204).');
+    }
+
+    if (!res.ok) {
+      let serverMsg = `Download failed with status ${res.status}`;
+      try {
+        const errorJson = await res.json();
+        if (errorJson?.message) {
+          serverMsg = Array.isArray(errorJson.message)
+            ? errorJson.message.join(', ')
+            : errorJson.message;
+        }
+      } catch {
+        // non-JSON
+      }
+      throw new Error(serverMsg);
+    }
+
+    const blob = await res.blob();
+    if (blob.size === 0) {
+      throw new Error('Server returned an empty binary stream (0 bytes).');
+    }
+    return blob;
+  },
+};
