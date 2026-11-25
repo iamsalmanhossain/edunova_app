@@ -120,3 +120,124 @@ export interface StudentAttendanceStatsData {
   student?: StudentScopeInfo;
   summary?: StudentAttendanceMetrics & { overallPercentage: number };
   overallPercentage?: number;
+  subjects: StudentSubjectAttendanceItem[];
+}
+
+export interface StudentAttendanceHistorySessionTeacher {
+  designation?: string | null;
+  user?: {
+    name: string;
+  };
+}
+
+export interface StudentAttendanceHistorySession {
+  id: string;
+  date: string;
+  type: 'THEORY' | 'PRACTICAL';
+  semester: number;
+  shift: string;
+  subject: {
+    id: string;
+    name: string;
+    code: string;
+  };
+  teacher?: StudentAttendanceHistorySessionTeacher | null;
+}
+
+export interface StudentAttendanceHistoryItem {
+  id: string;
+  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED';
+  remarks?: string | null;
+  createdAt: string;
+  session: StudentAttendanceHistorySession;
+}
+
+export interface StudentAttendanceHistoryResponse {
+  data: StudentAttendanceHistoryItem[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
+export interface QueryStudentAttendanceParams {
+  subjectId?: string;
+  type?: 'ALL' | 'THEORY' | 'PRACTICAL' | 'LAB';
+  startDate?: string;
+  endDate?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface StudentResultsStats {
+  totalSubjects: number;
+  passedCount: number;
+  failedCount: number;
+  gpa: number;
+}
+
+export interface StudentPublishedResultItem {
+  markId: string;
+  examId: string;
+  examName: string;
+  examType: string;
+  subject: {
+    id: string;
+    name: string;
+    code: string;
+  };
+  semester: number;
+  shift: string;
+  session?: string | null;
+  totalMarks: number;
+  obtainedMarks: number;
+  percentage: number;
+  grade: string;
+  gradePoint: number;
+  remarks?: string | null;
+  publishedAt?: string | null;
+  teacherName?: string;
+}
+
+export interface StudentResultsResponse {
+  message?: string;
+  student: StudentScopeInfo;
+  stats: StudentResultsStats | null;
+  results: StudentPublishedResultItem[];
+}
+
+export interface StudentExamDetailData {
+  markId: string;
+  examId: string;
+  examName: string;
+  examType: string;
+  subject: {
+    id: string;
+    name: string;
+    code: string;
+  };
+  department?: {
+    id: string;
+    name: string;
+  };
+  semester: number;
+  shift: string;
+  session?: string | null;
+  totalMarks: number;
+  obtainedMarks: number;
+  percentage: number;
+  grade: string;
+  gradePoint: number;
+  remarks?: string | null;
+  publishedAt?: string | null;
+  teacherName?: string;
+}
+
+export interface QueryStudentResultsParams {
+  semester?: number;
+  session?: string;
+  subjectId?: string;
+  examType?: string;
+}
