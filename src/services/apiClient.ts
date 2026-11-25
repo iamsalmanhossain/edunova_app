@@ -1,130 +1,132 @@
-import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { ApiResponse } from '../types';
 import { secureStorage } from './secureStorage';
 
-export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL || 'https://edunova-backend-tu1r.onrender.com/api/v1';
+export const RENDER_FALLBACK_URL = 'https://edunova-backend-tu1r.onrender.com/api/v1';
+const rawBaseUrl = (process.env.EXPO_PUBLIC_API_URL || RENDER_FALLBACK_URL).replace(/\/+$/, '');
+export const API_BASE_URL = rawBaseUrl.endsWith('/api') ? `${rawBaseUrl}/v1` : rawBaseUrl;
 
-export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 20000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
+export interface RequestOptions extends RequestInit {
+  skipAuth?: boolean;
+  retryCount?: number;
+  timeout?: number;
+}
+
+export interface ApiClientError extends Error {
+  status?: number;
+  data?: unknown;
+}
 
 let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (value?: unknown) => void;
-  reject: (reason?: unknown) => void;
-}> = [];
-
-const processQueue = (error: AxiosError | null, token: string | null = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-};
-
-// Request interceptor: Inject Bearer token from secure storage
-apiClient.interceptors.request.use(
-  async (config: InternalAxiosRequestConfig) => {
-    try {
-      const token = await secureStorage.getAccessToken();
-      if (token && config.headers) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    } catch {
-      // ignore
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
-// Response interceptor: Silent 401 handling with queue and refresh
-apiClient.interceptors.response.use(
-  (response) => response,
-  async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
-
-    // Don't loop on refresh endpoint or login endpoint
-    if (
-      !originalRequest ||
-      originalRequest.url?.includes('/auth/refresh-token') ||
-      originalRequest.url?.includes('/auth/login') ||
-      originalRequest.url?.includes('/auth/administrator/login')
-    ) {
-      return Promise.reject(error);
-    }
-
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            if (originalRequest.headers) {
-              originalRequest.headers.Authorization = `Bearer ${token}`;
-            }
-            return apiClient(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
-        const refreshToken = await secureStorage.getRefreshToken();
-        if (!refreshToken) {
-          throw new Error('No refresh token available');
-        }
-
-        const refreshResponse = await axios.post<{
-          success: boolean;
-          data?: { accessToken: string; refreshToken?: string };
-          token?: string;
-          refreshToken?: string;
-        }>(`${API_BASE_URL}/auth/refresh-token`, { refreshToken });
-
-        const resData = refreshResponse.data;
-        const newAccessToken = resData.data?.accessToken || (resData as any).token;
-        const newRefreshToken = resData.data?.refreshToken || (resData as any).refreshToken || refreshToken;
-
-        if (!newAccessToken) {
-          throw new Error('Failed to obtain new access token');
-        }
-
-        await secureStorage.setAccessToken(newAccessToken);
-        await secureStorage.setRefreshToken(newRefreshToken);
-
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-        }
-
-        processQueue(null, newAccessToken);
-        return apiClient(originalRequest);
-      } catch (refreshErr) {
-        processQueue(refreshErr as AxiosError, null);
-        await secureStorage.clearAllTokens();
-        if (typeof onSessionExpired === 'function') {
-          onSessionExpired();
-        }
-        return Promise.reject(refreshErr);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
-    return Promise.reject(error);
-  }
-);
-
+let refreshPromise: Promise<string | null> | null = null;
 let onSessionExpired: (() => void) | null = null;
+
 export const setSessionExpiredCallback = (cb: () => void) => {
   onSessionExpired = cb;
 };
+
+function makeUrl(endpoint: string, base: string = API_BASE_URL): string {
+  if (endpoint.startsWith('http')) return endpoint;
+  const cleanBase = base.replace(/\/+$/, '');
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  return `${cleanBase}${cleanEndpoint}`;
+}
+
+export async function refreshAccessToken(): Promise<string | null> {
+  if (isRefreshing && refreshPromise) {
+    return refreshPromise;
+  }
+
+  const refreshToken = await secureStorage.getRefreshToken();
+  if (!refreshToken) {
+    await secureStorage.clearAllTokens();
+    return null;
+  }
+
+  isRefreshing = true;
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(makeUrl('/auth/refresh'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ refreshToken }),
+      });
+
+      if (!response.ok) {
+        await secureStorage.clearAllTokens();
+        if (typeof onSessionExpired === 'function') onSessionExpired();
+        return null;
+      }
+
+      const result = await response.json();
+      const payload = result?.data || result;
+      const newAccessToken: string | undefined = payload?.accessToken || payload?.token;
+      const newRefreshToken: string | undefined = payload?.refreshToken;
+
+      if (newAccessToken) {
+        await secureStorage.setAccessToken(newAccessToken);
+        if (newRefreshToken) {
+          await secureStorage.setRefreshToken(newRefreshToken);
+        }
+        return newAccessToken;
+      }
+
+      await secureStorage.clearAllTokens();
+      if (typeof onSessionExpired === 'function') onSessionExpired();
+      return null;
+    } catch {
+      await secureStorage.clearAllTokens();
+      if (typeof onSessionExpired === 'function') onSessionExpired();
+      return null;
+    } finally {
+      isRefreshing = false;
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+async function parseResponse<T>(response: Response): Promise<ApiResponse<T>> {
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const errorMessage =
+      (Array.isArray(data?.message) ? data.message.join(', ') : data?.message) ||
+      `Request failed with status ${response.status}`;
+
+    const error = new Error(errorMessage) as ApiClientError;
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+
+  if (data && typeof data === 'object') {
+    if ('data' in data && 'success' in data) {
+      return data as ApiResponse<T>;
+    }
+    return {
+      success: true,
+      statusCode: response.status,
+      data: data as T,
+    };
+  }
+
+  return {
+    success: true,
+    statusCode: response.status,
+    data: data as T,
+  };
+}
+
+export async function fetchClient<T = unknown>(
+  endpoint: string,
+  options: RequestOptions = {}
+): Promise<ApiResponse<T>> {
+  const headers = new Headers(options.headers || {});
+
+  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
