@@ -5,11 +5,12 @@ import {
   ScrollView,
   TouchableOpacity,
   SafeAreaView,
-  Alert,
+  Platform,
   Switch,
 } from 'react-native';
 import { useAuthStore } from '../../store/authStore';
 import { InstitutePickerModal } from '../../components/ui/InstitutePickerModal';
+import { CustomAlertModal } from '../../components/ui/CustomAlertModal';
 import {
   Building2,
   Fingerprint,
@@ -26,20 +27,19 @@ import * as Haptics from 'expo-haptics';
 export default function StudentProfile() {
   const { user, currentInstitute, biometricEnabled, setBiometricEnabled, logout } = useAuthStore();
   const [showInstituteModal, setShowInstituteModal] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
-  const handleLogout = async () => {
-    Alert.alert('Sign Out', 'Are you sure you want to exit the bdEduNova portal?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          router.replace('/(auth)/login');
-        },
-      },
-    ]);
+  const handleLogout = () => {
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = async () => {
+    setShowLogoutModal(false);
+    await logout();
+    if (Platform.OS !== 'web') {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    }
+    router.replace('/(auth)/login');
   };
 
   return (
@@ -104,10 +104,10 @@ export default function StudentProfile() {
                 {user?.name || 'Student Profile'}
               </Text>
               <Text style={{ fontSize: 12, color: '#a7f3d0', marginTop: 2 }}>
-                Dept: {user?.department || 'Department'} • Semester {user?.semester || 1}
+                Dept: {user?.studentProfile?.department?.name || 'Department'} • Semester {user?.studentProfile?.semester || 1}
               </Text>
               <Text style={{ fontSize: 11, color: '#e2e8f0', marginTop: 2 }}>
-                Roll: {user?.rollNo || 'N/A'} • Reg: {user?.registrationNo || 'N/A'}
+                Roll: {user?.studentProfile?.rollNo || 'N/A'} • Reg: {user?.studentProfile?.registrationNo || 'N/A'}
               </Text>
             </View>
           </View>
@@ -125,7 +125,7 @@ export default function StudentProfile() {
             }}
           >
             <Text style={{ fontSize: 11, color: '#cbd5e1' }}>
-              Shift: <Text style={{ fontWeight: '700', color: '#ffffff' }}>{user?.shift === 'SECOND_SHIFT' ? '2nd Shift (Day)' : '1st Shift (Morning)'}</Text>
+              Shift: <Text style={{ fontWeight: '700', color: '#ffffff' }}>{user?.studentProfile?.shift === 'SECOND_SHIFT' ? '2nd Shift (Day)' : '1st Shift (Morning)'}</Text>
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <ShieldCheck size={13} color="#a7f3d0" />
@@ -231,6 +231,16 @@ export default function StudentProfile() {
         <InstitutePickerModal
           visible={showInstituteModal}
           onClose={() => setShowInstituteModal(false)}
+        />
+        <CustomAlertModal
+          visible={showLogoutModal}
+          title="Sign Out"
+          message="Are you sure you want to exit the bdEduNova portal?"
+          variant="error"
+          cancelText="Cancel"
+          buttonText="Sign Out"
+          onConfirm={confirmLogout}
+          onClose={() => setShowLogoutModal(false)}
         />
       </ScrollView>
     </SafeAreaView>
