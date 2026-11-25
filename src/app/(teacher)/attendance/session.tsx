@@ -37,60 +37,51 @@ export default function AttendanceSession() {
       }),
   });
 
-  const studentsList: any[] = Array.isArray(eligibleData)
-    ? eligibleData
-    : eligibleData?.students || eligibleData?.data || [];
+  const studentsList = eligibleData?.students || [];
 
-  const [attendanceMap, setAttendanceMap] = useState<Record<string, AttendanceStatus>>({});
+  const [attendanceMap, setAttendanceMap] = useState<Record<string, 'PRESENT' | 'ABSENT'>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (studentsList.length > 0 && Object.keys(attendanceMap).length === 0) {
-      const initialMap: Record<string, AttendanceStatus> = {};
-      studentsList.forEach((stu: any) => {
-        const id = stu.studentId || stu.id;
-        initialMap[id] = 'PRESENT';
+      const initialMap: Record<string, 'PRESENT' | 'ABSENT'> = {};
+      studentsList.forEach((stu) => {
+        initialMap[stu.id] = 'PRESENT';
       });
       setAttendanceMap(initialMap);
     }
   }, [studentsList]);
 
-  const setSingleStatus = async (studentId: string, status: AttendanceStatus) => {
+  const setSingleStatus = async (studentId: string, status: 'PRESENT' | 'ABSENT') => {
     await Haptics.selectionAsync();
     setAttendanceMap((prev) => ({ ...prev, [studentId]: status }));
   };
 
   const handleMarkAllPresent = async () => {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const newMap: Record<string, AttendanceStatus> = {};
-    studentsList.forEach((s: any) => {
-      const id = s.studentId || s.id;
-      newMap[id] = 'PRESENT';
+    const newMap: Record<string, 'PRESENT' | 'ABSENT'> = {};
+    studentsList.forEach((s) => {
+      newMap[s.id] = 'PRESENT';
     });
     setAttendanceMap(newMap);
   };
 
   const presentCount = Object.values(attendanceMap).filter((s) => s === 'PRESENT').length;
   const absentCount = Object.values(attendanceMap).filter((s) => s === 'ABSENT').length;
-  const lateCount = Object.values(attendanceMap).filter((s) => s === 'LATE').length;
 
   const handleSubmit = async () => {
     if (studentsList.length === 0) return;
 
     setIsSubmitting(true);
     try {
-      const records = studentsList.map((s: any) => {
-        const id = s.studentId || s.id;
-        return {
-          studentId: id,
-          status: attendanceMap[id] || 'PRESENT',
-        };
-      });
+      const records = studentsList.map((s) => ({
+        studentId: s.id,
+        status: attendanceMap[s.id] || 'PRESENT',
+      }));
 
       await teacherApi.createAttendanceSession({
         subjectId: params.subjectId || '',
         semester: semesterNum,
-        shift: shiftVal,
         date: new Date().toISOString().split('T')[0],
         type: 'THEORY',
         records,
@@ -99,7 +90,7 @@ export default function AttendanceSession() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert(
         'Roll Call Submitted',
-        `Successfully logged: ${presentCount} Present • ${absentCount} Absent • ${lateCount} Late`,
+        `Successfully logged: ${presentCount} Present • ${absentCount} Absent`,
         [{ text: 'Done', onPress: () => router.back() }]
       );
     } catch (err: any) {
@@ -198,7 +189,6 @@ export default function AttendanceSession() {
 
             const isPresent = status === 'PRESENT';
             const isAbsent = status === 'ABSENT';
-            const isLate = status === 'LATE';
 
             return (
               <View
@@ -209,7 +199,7 @@ export default function AttendanceSession() {
                   padding: 14,
                   marginBottom: 10,
                   borderWidth: 1,
-                  borderColor: isAbsent ? '#fca5a5' : isLate ? '#fde68a' : '#e2e8e4',
+                  borderColor: isAbsent ? '#fca5a5' : '#e2e8e4',
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -242,7 +232,7 @@ export default function AttendanceSession() {
                     onPress={() => setSingleStatus(stuId, 'PRESENT')}
                     activeOpacity={0.7}
                     style={{
-                      width: 36,
+                      width: 44,
                       height: 36,
                       borderRadius: 10,
                       alignItems: 'center',
@@ -252,7 +242,7 @@ export default function AttendanceSession() {
                       borderColor: isPresent ? '#10b981' : '#e2e8e4',
                     }}
                   >
-                    <Text style={{ fontSize: 14, fontWeight: '800', color: isPresent ? '#ffffff' : '#64748b' }}>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: isPresent ? '#ffffff' : '#64748b' }}>
                       P
                     </Text>
                   </TouchableOpacity>
@@ -261,7 +251,7 @@ export default function AttendanceSession() {
                     onPress={() => setSingleStatus(stuId, 'ABSENT')}
                     activeOpacity={0.7}
                     style={{
-                      width: 36,
+                      width: 44,
                       height: 36,
                       borderRadius: 10,
                       alignItems: 'center',
@@ -271,27 +261,8 @@ export default function AttendanceSession() {
                       borderColor: isAbsent ? '#f43f5e' : '#e2e8e4',
                     }}
                   >
-                    <Text style={{ fontSize: 14, fontWeight: '800', color: isAbsent ? '#ffffff' : '#64748b' }}>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: isAbsent ? '#ffffff' : '#64748b' }}>
                       A
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => setSingleStatus(stuId, 'LATE')}
-                    activeOpacity={0.7}
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 10,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: isLate ? '#f59e0b' : '#f1f5f9',
-                      borderWidth: 1,
-                      borderColor: isLate ? '#f59e0b' : '#e2e8e4',
-                    }}
-                  >
-                    <Text style={{ fontSize: 14, fontWeight: '800', color: isLate ? '#ffffff' : '#64748b' }}>
-                      L
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -321,7 +292,7 @@ export default function AttendanceSession() {
       >
         <View>
           <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f1f17' }}>
-            {presentCount} Present • {absentCount} Absent • {lateCount} Late
+            {presentCount} Present • {absentCount} Absent
           </Text>
           <Text style={{ fontSize: 11, color: '#5a6b62' }}>
             Total: {studentsList.length} Students
