@@ -1,29 +1,46 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   RefreshControl,
+  TouchableOpacity,
   SafeAreaView,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { studentApi } from '../../services/portalApis';
-import { Award, FileText } from 'lucide-react-native';
+import { Award, Download } from 'lucide-react-native';
+import { router } from 'expo-router';
 
 export default function StudentResults() {
+  const [selectedSemester, setSelectedSemester] = useState<number | undefined>(undefined);
+
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
-    queryKey: ['student-results'],
-    queryFn: () => studentApi.getResults(),
+    queryKey: ['student-results', selectedSemester],
+    queryFn: () => studentApi.getResults({ semester: selectedSemester }),
   });
 
-  const resultsData = data?.semesters || (Array.isArray(data) ? data : []);
-  const overallCgpa = data?.overallCgpa ?? (data as any)?.cgpa ?? 0;
+  const resultsList = data?.results || [];
+  const stats = data?.stats;
+
+  const handleDownloadPdf = async (examId: string, examTitle: string) => {
+    try {
+      const pdfUrl = await studentApi.getResultPdfUrl(examId);
+      router.push({
+        pathname: '/modal/pdf-viewer',
+        params: { url: pdfUrl, title: `${examTitle} Marksheet` },
+      });
+    } catch {
+      Alert.alert('Download Error', 'Unable to generate PDF mark sheet stream.');
+    }
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#fcfdfc' }}>
       <ScrollView
-        contentContainerStyle={{ padding: 20 }}
+        contentContainerStyle={{ padding: 18, paddingBottom: 32 }}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -34,162 +51,224 @@ export default function StudentResults() {
           />
         }
       >
-        <Text style={{ fontSize: 24, fontWeight: '900', color: '#0f1f17', marginBottom: 4 }}>
-          Academic Transcripts
-        </Text>
-        <Text style={{ fontSize: 13, color: '#5a6b62', marginBottom: 16 }}>
-          Continuous assessment and official BTEB semester grade sheets
-        </Text>
-
-        {/* CGPA Card */}
-        <View
-          style={{
-            backgroundColor: '#0a4b32',
-            borderRadius: 20,
-            padding: 22,
-            marginBottom: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <View>
-            <Text style={{ fontSize: 13, color: '#c48b28', fontWeight: '800' }}>
-              CUMULATIVE GPA (CGPA)
-            </Text>
-            <Text style={{ fontSize: 36, fontWeight: '900', color: '#ffffff', marginTop: 4 }}>
-              {Number(overallCgpa).toFixed(2)}
-            </Text>
-            <Text style={{ fontSize: 12, color: '#e2e8f0', marginTop: 2 }}>
-              Scale: 4.00 • Active Academic Record
-            </Text>
-          </View>
-          <View
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 28,
-              backgroundColor: 'rgba(255,255,255,0.15)',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Award size={32} color="#c48b28" />
-          </View>
+        <View style={{ marginBottom: 14 }}>
+          <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17' }}>
+            Academic Transcripts
+          </Text>
+          <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2 }}>
+            Published examination scores, grade points, and official mark sheets
+          </Text>
         </View>
 
-        {isLoading ? (
-          <View style={{ padding: 40, alignItems: 'center' }}>
-            <ActivityIndicator size="large" color="#0a4b32" />
-            <Text style={{ fontSize: 13, color: '#5a6b62', marginTop: 10 }}>Fetching semester grades...</Text>
+        {/* Stats Summary Card */}
+        {stats && (
+          <View
+            style={{
+              backgroundColor: '#0a4b32',
+              borderRadius: 18,
+              padding: 16,
+              marginBottom: 16,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <View>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#a7f3d0' }}>
+                TERM GPA STANDING
+              </Text>
+              <Text style={{ fontSize: 28, fontWeight: '900', color: '#ffffff', marginTop: 2 }}>
+                {stats.gpa.toFixed(2)}{' '}
+                <Text style={{ fontSize: 13, fontWeight: '600', color: '#cbd5e1' }}>/ 4.00</Text>
+              </Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#c48b28' }}>
+                {stats.passedCount} Passed • {stats.failedCount} Failed
+              </Text>
+              <Text style={{ fontSize: 11, color: '#d1fae5', marginTop: 2 }}>
+                {stats.totalSubjects} Published Subjects
+              </Text>
+            </View>
           </View>
-        ) : isError ? (
+        )}
+
+        {/* Semester Filter Tabs */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
+          {[undefined, 1, 2, 3, 4, 5, 6, 7, 8].map((sem, idx) => {
+            const isSel = sem === selectedSemester;
+            return (
+              <TouchableOpacity
+                key={idx}
+                onPress={() => setSelectedSemester(sem)}
+                style={{
+                  paddingHorizontal: 14,
+                  paddingVertical: 7,
+                  borderRadius: 18,
+                  backgroundColor: isSel ? '#0a4b32' : '#ffffff',
+                  borderWidth: 1,
+                  borderColor: isSel ? '#0a4b32' : '#e2e8e4',
+                  marginRight: 6,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: isSel ? '#ffffff' : '#5a6b62',
+                  }}
+                >
+                  {sem ? `Semester ${sem}` : 'All Semesters'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {isLoading && (
+          <View style={{ padding: 30, alignItems: 'center' }}>
+            <ActivityIndicator size="small" color="#0a4b32" />
+            <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 6 }}>
+              Loading official grades...
+            </Text>
+          </View>
+        )}
+
+        {isError && (
           <View
             style={{
               backgroundColor: '#fef2f2',
-              borderRadius: 14,
-              padding: 16,
+              borderRadius: 12,
+              padding: 12,
+              marginBottom: 14,
               borderWidth: 1,
               borderColor: '#fecaca',
-              marginBottom: 16,
             }}
           >
-            <Text style={{ fontSize: 13, fontWeight: '700', color: '#b91c1c' }}>
-              Failed to load transcript data
-            </Text>
-            <Text style={{ fontSize: 12, color: '#7f1d1d', marginTop: 4 }}>
-              {(error as any)?.response?.data?.message || (error as any)?.message}
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#b91c1c' }}>Notice</Text>
+            <Text style={{ fontSize: 11, color: '#7f1d1d', marginTop: 2 }}>
+              {error instanceof Error ? error.message : 'Unable to load results.'}
             </Text>
           </View>
-        ) : resultsData.length === 0 ? (
+        )}
+
+        {resultsList.length === 0 && !isLoading ? (
           <View
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 16,
-              padding: 30,
+              padding: 26,
               alignItems: 'center',
               borderWidth: 1,
               borderColor: '#e2e8e4',
             }}
           >
-            <Award size={36} color="#94a3b8" />
-            <Text style={{ fontSize: 15, fontWeight: '700', color: '#0f1f17', marginTop: 10 }}>
-              No Published Transcripts Found
+            <Award size={32} color="#94a3b8" />
+            <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f1f17', marginTop: 8 }}>
+              No Published Results
             </Text>
-            <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 4, textAlign: 'center' }}>
-              Once mid-term and semester final results are released, your transcripts will appear here.
+            <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 2, textAlign: 'center' }}>
+              Midterm, class tests, and final exam grades will appear here as soon as teachers
+              publish them.
             </Text>
           </View>
         ) : (
-          resultsData.map((sem: any) => (
-            <View
-              key={sem.semester || sem.id}
-              style={{
-                backgroundColor: '#ffffff',
-                borderRadius: 16,
-                padding: 18,
-                marginBottom: 16,
-                borderWidth: 1,
-                borderColor: '#e2e8e4',
-              }}
-            >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <View>
-                  <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f1f17' }}>
-                    Semester {sem.semester} Transcript
-                  </Text>
-                  <Text style={{ fontSize: 12, color: '#5a6b62' }}>
-                    Total Credits: {sem.totalCredits || 'N/A'}
-                  </Text>
-                </View>
+          resultsList.map((exam) => {
+            const isPassed = exam.grade !== 'F' && exam.percentage >= 40;
+            return (
+              <View
+                key={exam.markId || exam.examId}
+                style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: 16,
+                  padding: 16,
+                  marginBottom: 10,
+                  borderWidth: 1,
+                  borderColor: '#e2e8e4',
+                }}
+              >
                 <View
                   style={{
-                    backgroundColor: '#ecfdf5',
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                    borderRadius: 8,
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
                   }}
                 >
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#0a4b32' }}>
-                    SGPA: {Number(sem.sgpa || sem.gpa || 0).toFixed(2)}
-                  </Text>
-                </View>
-              </View>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f1f17' }}>
+                      {exam.examName}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2 }}>
+                      {exam.subject.name} ({exam.subject.code}) • Sem {exam.semester}
+                    </Text>
+                  </View>
 
-              {/* Subject Grade Items */}
-              {(sem.subjects || []).map((sub: any, idx: number) => (
+                  <View
+                    style={{
+                      backgroundColor: isPassed ? '#ecfdf5' : '#fff1f2',
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 6,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '800',
+                        color: isPassed ? '#047857' : '#b91c1c',
+                      }}
+                    >
+                      {exam.obtainedMarks} / {exam.totalMarks}
+                    </Text>
+                  </View>
+                </View>
+
                 <View
-                  key={sub.subjectCode || idx}
                   style={{
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    paddingVertical: 10,
-                    borderBottomWidth: 1,
-                    borderBottomColor: '#eef2ef',
+                    marginTop: 12,
+                    paddingTop: 10,
+                    borderTopWidth: 1,
+                    borderTopColor: '#f1f5f9',
                   }}
                 >
-                  <View style={{ flex: 1, paddingRight: 10 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
-                      {sub.subjectName || sub.name}
+                  <Text style={{ fontSize: 11, color: '#5a6b62' }}>
+                    Grade:{' '}
+                    <Text
+                      style={{
+                        fontWeight: '800',
+                        color: isPassed ? '#0a4b32' : '#f43f5e',
+                      }}
+                    >
+                      {exam.grade} ({exam.gradePoint.toFixed(2)})
                     </Text>
-                    <Text style={{ fontSize: 11, color: '#5a6b62' }}>
-                      {sub.subjectCode || sub.code} • {sub.credit || sub.credits || 3} Credits
-                    </Text>
-                  </View>
+                  </Text>
 
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontSize: 14, fontWeight: '800', color: '#0a4b32' }}>
-                      {sub.grade || 'A'}
+                  <TouchableOpacity
+                    onPress={() => handleDownloadPdf(exam.examId, exam.examName)}
+                    activeOpacity={0.8}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: '#0a4b32',
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 8,
+                    }}
+                  >
+                    <Download size={12} color="#ffffff" />
+                    <Text
+                      style={{ fontSize: 11, fontWeight: '700', color: '#ffffff', marginLeft: 4 }}
+                    >
+                      PDF Mark Sheet
                     </Text>
-                    <Text style={{ fontSize: 11, color: '#5a6b62' }}>
-                      GP: {Number(sub.gradePoint || sub.gp || 0).toFixed(2)}
-                    </Text>
-                  </View>
+                  </TouchableOpacity>
                 </View>
-              ))}
-            </View>
-          ))
+              </View>
+            );
+          })
         )}
       </ScrollView>
     </SafeAreaView>
