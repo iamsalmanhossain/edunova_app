@@ -192,3 +192,197 @@ export const teacherService = {
     const res = await apiClient.get<AttendanceSessionDetailData>(
       `/dashboard/teacher/attendance/sessions/${sessionId}`
     );
+    return res.data!;
+  },
+
+  async getAttendanceStats(): Promise<TeacherAttendanceStatsData> {
+    const res = await apiClient.get<TeacherAttendanceStatsData>(
+      '/dashboard/teacher/attendance/stats'
+    );
+    return res.data!;
+  },
+
+  async preEnrollStudents(payload: PreEnrollStudentsPayload): Promise<{
+    enrolledCount: number;
+    skippedCount: number;
+    message?: string;
+  }> {
+    const res = await apiClient.post<{
+      enrolledCount: number;
+      skippedCount: number;
+      message?: string;
+    }>('/dashboard/teacher/attendance/students/pre-enroll', payload);
+    return res.data!;
+  },
+
+  async submitResult(payload: SubmitResultPayload): Promise<unknown> {
+    const shiftStr = payload.shift as string | undefined;
+    const normalizedPayload = {
+      ...payload,
+      shift:
+        shiftStr === 'FIRST'
+          ? ('FIRST_SHIFT' as const)
+          : shiftStr === 'SECOND'
+          ? ('SECOND_SHIFT' as const)
+          : payload.shift,
+    };
+    const res = await apiClient.post<unknown>('/dashboard/teacher/results', normalizedPayload);
+    return res.data;
+  },
+
+  async bulkSubmitResults(payload: BulkSubmitResultsPayload): Promise<unknown> {
+    const res = await apiClient.post<unknown>('/dashboard/teacher/results/bulk', payload);
+    return res.data;
+  },
+
+  async importResultsFromExcel(formData: FormData): Promise<unknown> {
+    const res = await apiClient.post<unknown>('/dashboard/teacher/results/import-excel', formData);
+    return res.data;
+  },
+
+  async getResults(params?: QueryResultsParams): Promise<{
+    results: TeacherResultListItem[];
+    meta?: { total: number; page: number; limit: number; totalPages: number };
+  }> {
+    const query = new URLSearchParams();
+    if (params?.semester) query.set('semester', params.semester.toString());
+    if (params?.subjectId) query.set('subjectId', params.subjectId);
+    if (params?.session) query.set('session', params.session);
+    if (params?.shift) query.set('shift', params.shift);
+    if (params?.status) query.set('status', params.status);
+    if (params?.examType) query.set('examType', params.examType);
+    if (params?.search) query.set('search', params.search);
+    if (params?.page) query.set('page', params.page.toString());
+    if (params?.limit) query.set('limit', params.limit.toString());
+
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    const res = await apiClient.get<unknown>(`/dashboard/teacher/results${qs}`);
+
+    const raw = res.data as Record<string, unknown> | unknown[];
+    if (Array.isArray(raw)) {
+      return { results: raw as TeacherResultListItem[] };
+    }
+    if (raw && typeof raw === 'object') {
+      const items =
+        (raw as { results?: TeacherResultListItem[]; data?: TeacherResultListItem[] }).results ||
+        (raw as { data?: TeacherResultListItem[] }).data ||
+        [];
+      const meta = (raw as { meta?: { total: number; page: number; limit: number; totalPages: number } }).meta;
+      return { results: Array.isArray(items) ? items : [], meta };
+    }
+    return { results: [] };
+  },
+
+  async getResultDetails(id: string): Promise<TeacherResultDetailData> {
+    const res = await apiClient.get<TeacherResultDetailData>(`/dashboard/teacher/results/${id}`);
+    return res.data!;
+  },
+
+  async updatePublicationStatus(id: string, status: 'PUBLISHED' | 'DRAFT'): Promise<unknown> {
+    const res = await apiClient.patch<unknown>(`/dashboard/teacher/results/${id}/publish`, {
+      status,
+    });
+    return res.data;
+  },
+
+  async updateSingleMark(
+    resultId: string,
+    studentId: string,
+    payload: UpdateSingleMarkPayload
+  ): Promise<unknown> {
+    const res = await apiClient.patch<unknown>(
+      `/dashboard/teacher/results/${resultId}/students/${studentId}`,
+      payload
+    );
+    return res.data;
+  },
+
+  async deleteResult(id: string): Promise<unknown> {
+    const res = await apiClient.delete<unknown>(`/dashboard/teacher/results/${id}`);
+    return res.data;
+  },
+
+  async getMarksSubjects(
+    semester?: number,
+    search?: string
+  ): Promise<{ data: MarksSubjectItem[]; total: number }> {
+    const query = new URLSearchParams();
+    if (semester != null && semester > 0) query.set('semester', semester.toString());
+    if (search) query.set('search', search);
+    const qs = query.toString();
+    const res = await apiClient.get<MarksSubjectItem[] | { data?: MarksSubjectItem[]; total?: number }>(
+      `/dashboard/teacher/marks/subjects${qs ? `?${qs}` : ''}`
+    );
+    const raw = res.data;
+    if (Array.isArray(raw)) {
+      return { data: raw, total: raw.length };
+    }
+    return {
+      data: raw?.data || [],
+      total: raw?.total || (raw?.data ? raw.data.length : 0),
+    };
+  },
+
+  async getMarksStudents(params: {
+    semester: number;
+    session?: string;
+    shift?: string;
+    search?: string;
+    subjectId?: string;
+  }): Promise<{ students: MarksStudentItem[]; total: number }> {
+    const query = new URLSearchParams();
+    query.set('semester', params.semester.toString());
+    if (params.session) query.set('session', params.session);
+    if (params.shift) {
+      const s =
+        params.shift === 'FIRST_SHIFT'
+          ? 'FIRST'
+          : params.shift === 'SECOND_SHIFT'
+          ? 'SECOND'
+          : params.shift;
+      query.set('shift', s);
+    }
+    if (params.search) query.set('search', params.search);
+    if (
+      params.subjectId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.subjectId)
+    ) {
+      query.set('subjectId', params.subjectId);
+    }
+
+    const res = await apiClient.get<{
+      students?: MarksStudentItem[];
+      data?: MarksStudentItem[];
+      total?: number;
+    }>(`/dashboard/teacher/marks/students?${query.toString()}`);
+    const raw = res.data;
+    return {
+      students: raw?.students || raw?.data || [],
+      total: raw?.total || (raw?.students ? raw.students.length : 0),
+    };
+  },
+
+  async pasteJsonResult(payload: PasteJsonPayload): Promise<unknown> {
+    const res = await apiClient.post<unknown>('/dashboard/teacher/marks/paste-json', payload);
+    return res.data;
+  },
+
+  async getResultGuide(): Promise<ResultGuideData> {
+    const res = await apiClient.get<ResultGuideData>('/dashboard/teacher/marks/guide');
+    return res.data!;
+  },
+
+  async getAttendanceRegisterPdfUrl(subjectId: string, semester?: number): Promise<string> {
+    const token = await secureStorage.getAccessToken();
+    const query = new URLSearchParams({ subjectId, token: token || '' });
+    if (semester) query.set('semester', semester.toString());
+    return `${API_BASE_URL}/dashboard/teacher/attendance/register/pdf?${query.toString()}`;
+  },
+
+  async getAttendanceRegisterExcelUrl(subjectId: string, semester?: number): Promise<string> {
+    const token = await secureStorage.getAccessToken();
+    const query = new URLSearchParams({ subjectId, token: token || '' });
+    if (semester) query.set('semester', semester.toString());
+    return `${API_BASE_URL}/dashboard/teacher/attendance/register/excel?${query.toString()}`;
+  },
+};
