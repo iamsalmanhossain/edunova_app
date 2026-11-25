@@ -10,7 +10,7 @@ export default function Index() {
     if (isLoading) return;
 
     if (!isAuthenticated || !user) {
-      router.replace('/(auth)/login');
+      router.replace('/(auth)/welcome');
     } else {
       if (user.role === 'STUDENT') {
         router.replace('/(student)/dashboard');
