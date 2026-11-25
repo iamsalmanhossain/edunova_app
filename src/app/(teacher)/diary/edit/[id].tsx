@@ -22,7 +22,7 @@ export default function EditDiaryEntry() {
   );
 
   const handleUpdate = async () => {
-    await teacherApi.updateDiary(params.id, { chapter, topicsCovered });
+    await teacherApi.updateDiary(params.id, { chapter, topicsTaught: topicsCovered });
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     Alert.alert('Updated', 'Diary entry successfully updated.', [
       { text: 'OK', onPress: () => router.back() },
