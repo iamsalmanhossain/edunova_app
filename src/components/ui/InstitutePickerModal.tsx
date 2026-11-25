@@ -108,7 +108,7 @@ export const InstitutePickerModal: React.FC<InstitutePickerProps> = ({ visible, 
                         marginTop: 4,
                       }}
                     >
-                      Code: {inst.code} • {inst.departments.length} Accredited Depts
+                      Code: {inst.code} • {inst.departments?.length ?? 0} Accredited Depts
                     </Text>
                   </View>
 
