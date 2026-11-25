@@ -214,3 +214,219 @@ export default function LoginScreen() {
             </View>
             <View
               style={{
+                backgroundColor: '#ffffff',
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: '#6ee7b7',
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#0a4b32', marginRight: 4 }}>
+                Claim Here
+              </Text>
+              <ArrowRight size={12} color="#c48b28" />
+            </View>
+          </TouchableOpacity>
+
+          {/* Email Field */}
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17', marginBottom: 6 }}>
+              Institutional Email Address *
+            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#ffffff',
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                paddingHorizontal: 12,
+                height: 48,
+              }}
+            >
+              <Mail size={17} color="#5a6b62" />
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                placeholder="e.g. user@kigpi.gov.bd"
+                placeholderTextColor="#94a3b8"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{
+                  flex: 1,
+                  marginLeft: 10,
+                  fontSize: 14,
+                  color: '#0f1f17',
+                }}
+              />
+            </View>
+          </View>
+
+          {/* Password Field */}
+          <View style={{ marginBottom: 22 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 6,
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
+                Password *
+              </Text>
+              <TouchableOpacity
+                onPress={() =>
+                  showPopup(
+                    'Password Reset',
+                    'Please contact your institute administrator or use the bdEduNova web portal to reset your password.'
+                  )
+                }
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0a4b32' }}>
+                  Forgot Password?
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#ffffff',
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                paddingHorizontal: 12,
+                height: 48,
+              }}
+            >
+              <Lock size={17} color="#5a6b62" />
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Enter your account password"
+                placeholderTextColor="#94a3b8"
+                secureTextEntry={!showPassword}
+                style={{
+                  flex: 1,
+                  marginLeft: 10,
+                  fontSize: 14,
+                  color: '#0f1f17',
+                }}
+              />
+              <TouchableOpacity
+                onPress={() => setShowPassword(!showPassword)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={{ padding: 4 }}
+              >
+                {showPassword ? (
+                  <EyeOff size={17} color="#5a6b62" />
+                ) : (
+                  <Eye size={17} color="#5a6b62" />
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Primary Sign In Button */}
+          <TouchableOpacity
+            onPress={handleLogin}
+            disabled={loading}
+            activeOpacity={0.85}
+            style={{
+              backgroundColor: '#0a4b32',
+              borderRadius: 12,
+              height: 50,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#0a4b32',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.22,
+              shadowRadius: 8,
+              elevation: 4,
+            }}
+          >
+            {loading ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <>
+                <LogIn size={17} color="#ffffff" style={{ marginRight: 8 }} />
+                <Text style={{ fontSize: 15, fontWeight: '800', color: '#ffffff' }}>
+                  Sign In to Digital Campus
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+
+          {/* Quick Biometrics */}
+          {hasBiometrics && (
+            <TouchableOpacity
+              onPress={handleBiometricLogin}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginTop: 12,
+                paddingVertical: 11,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                backgroundColor: '#f7faf8',
+              }}
+            >
+              <Fingerprint size={18} color="#0a4b32" />
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: '700',
+                  color: '#0a4b32',
+                  marginLeft: 6,
+                }}
+              >
+                Quick Biometric Unlock
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Register Footer */}
+          <View style={{ alignItems: 'center', marginTop: 22 }}>
+            <Text style={{ fontSize: 13, color: '#5a6b62' }}>
+              Don&apos;t have an institutional account yet?
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.push('/(auth)/register')}
+              style={{ marginTop: 4, padding: 4 }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '800', color: '#0a4b32' }}>
+                Register Student or Teacher
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {/* Custom Error / Success Popup */}
+      <CustomAlertModal
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        variant={alertState.variant}
+        hideButton={alertState.variant === 'success'}
+        autoCloseMs={alertState.variant === 'success' ? 1500 : undefined}
+        buttonText="OK, Got It"
+        onClose={() => {
+          const cb = alertState.onDone;
+          setAlertState((prev) => ({ ...prev, visible: false, onDone: undefined }));
+          if (cb) cb();
+        }}
+      />
+    </SafeAreaView>
+  );
+}
