@@ -10,264 +10,430 @@ import {
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { studentApi } from '../../services/portalApis';
-import { CalendarCheck, AlertCircle } from 'lucide-react-native';
+import {
+  BarChart3,
+  Clock,
+  AlertCircle,
+  ShieldCheck,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react-native';
 
 export default function StudentAttendance() {
-  const [selectedSemester, setSelectedSemester] = useState(6);
+  const [activeTab, setActiveTab] = useState<'stats' | 'history'>('stats');
 
-  const { data: stats, isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const {
+    data: stats,
+    isLoading: loadingStats,
+    isError: isStatsError,
+    error: statsError,
+    refetch: refetchStats,
+    isRefetching: refetchingStats,
+  } = useQuery({
     queryKey: ['student-attendance-stats'],
     queryFn: () => studentApi.getAttendanceStats(),
   });
 
-  const subjectBreakdown: any[] = stats?.subjectBreakdown || stats?.subjects || [];
-  const overallPercentage = stats?.overallPercentage ?? stats?.percentage ?? 0;
-  const totalClasses = stats?.totalClasses ?? 0;
-  const attendedClasses = stats?.attendedClasses ?? stats?.presentCount ?? 0;
+  const {
+    data: historyData,
+    isLoading: loadingHistory,
+    refetch: refetchHistory,
+    isRefetching: refetchingHistory,
+  } = useQuery({
+    queryKey: ['student-attendance-history'],
+    queryFn: () => studentApi.getAttendanceHistory({ limit: 30 }),
+    enabled: activeTab === 'history',
+  });
+
+  const subjects = stats?.subjects || [];
+  const overallPercentage =
+    stats?.summary?.overallPercentage ??
+    stats?.summary?.attendancePercentage ??
+    stats?.overallPercentage ??
+    0;
+  const totalClasses = stats?.summary?.totalClassesHeld ?? 0;
+  const attendedClasses = stats?.summary?.totalPresent ?? 0;
+  const isEligible = Number(overallPercentage) >= 75;
+
+  const historyRecords = historyData?.data || [];
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#fcfdfc' }}>
       <ScrollView
-        contentContainerStyle={{ padding: 20 }}
+        contentContainerStyle={{ padding: 18, paddingBottom: 32 }}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
+            refreshing={refetchingStats || refetchingHistory}
             onRefresh={() => {
-              refetch();
+              if (activeTab === 'stats') refetchStats();
+              else refetchHistory();
             }}
             tintColor="#0a4b32"
           />
         }
       >
-        <Text style={{ fontSize: 24, fontWeight: '900', color: '#0f1f17', marginBottom: 4 }}>
-          Attendance Tracking
-        </Text>
-        <Text style={{ fontSize: 13, color: '#5a6b62', marginBottom: 16 }}>
-          Subject-wise institutional presence records & BTEB exam eligibility
-        </Text>
+        <View style={{ marginBottom: 14 }}>
+          <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17' }}>
+            Attendance Records
+          </Text>
+          <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2 }}>
+            Official institutional presence logs and BTEB examination eligibility standing
+          </Text>
+        </View>
 
-        {/* Semester Filter Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
-          {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
-            const isSel = sem === selectedSemester;
-            return (
-              <TouchableOpacity
-                key={sem}
-                onPress={() => setSelectedSemester(sem)}
-                style={{
-                  paddingHorizontal: 16,
-                  paddingVertical: 8,
-                  borderRadius: 20,
-                  backgroundColor: isSel ? '#0a4b32' : '#ffffff',
-                  borderWidth: 1,
-                  borderColor: isSel ? '#0a4b32' : '#e2e8e4',
-                  marginRight: 8,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: '700',
-                    color: isSel ? '#ffffff' : '#5a6b62',
-                  }}
-                >
-                  Semester {sem}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* Cumulative Rate Banner */}
+        {/* Tab Switcher */}
         <View
           style={{
-            backgroundColor: '#0a4b32',
-            borderRadius: 18,
-            padding: 20,
-            marginBottom: 20,
             flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
+            backgroundColor: '#f0f7f3',
+            borderRadius: 12,
+            padding: 4,
+            marginBottom: 16,
           }}
         >
-          <View>
-            <Text style={{ fontSize: 12, color: '#a7f3d0', fontWeight: '700' }}>
-              Cumulative Rate (Semester {selectedSemester})
-            </Text>
-            <Text style={{ fontSize: 32, fontWeight: '900', color: '#ffffff', marginTop: 4 }}>
-              {Number(overallPercentage).toFixed(1)}%
-            </Text>
-            <Text style={{ fontSize: 12, color: '#e2e8f0', marginTop: 2 }}>
-              {attendedClasses} of {totalClasses} classes attended
-            </Text>
-          </View>
-          <View
+          <TouchableOpacity
+            onPress={() => setActiveTab('stats')}
             style={{
-              paddingHorizontal: 12,
-              paddingVertical: 6,
-              borderRadius: 10,
-              backgroundColor: Number(overallPercentage) >= 80 ? 'rgba(16, 185, 129, 0.25)' : 'rgba(244, 63, 94, 0.25)',
-              borderWidth: 1,
-              borderColor: Number(overallPercentage) >= 80 ? '#10b981' : '#f43f5e',
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 9,
+              borderRadius: 8,
+              backgroundColor: activeTab === 'stats' ? '#ffffff' : 'transparent',
+              borderWidth: activeTab === 'stats' ? 1 : 0,
+              borderColor: '#dce3df',
             }}
           >
+            <BarChart3 size={15} color={activeTab === 'stats' ? '#0a4b32' : '#5a6b62'} />
             <Text
               style={{
                 fontSize: 12,
                 fontWeight: '800',
-                color: Number(overallPercentage) >= 80 ? '#6ee7b7' : '#fda4af',
+                color: activeTab === 'stats' ? '#0a4b32' : '#5a6b62',
+                marginLeft: 6,
               }}
             >
-              {Number(overallPercentage) >= 80 ? 'EXAM ELIGIBLE' : 'CRITICAL'}
+              Stats Breakdown
             </Text>
-          </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setActiveTab('history')}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 9,
+              borderRadius: 8,
+              backgroundColor: activeTab === 'history' ? '#ffffff' : 'transparent',
+              borderWidth: activeTab === 'history' ? 1 : 0,
+              borderColor: '#dce3df',
+            }}
+          >
+            <Clock size={15} color={activeTab === 'history' ? '#0a4b32' : '#5a6b62'} />
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '800',
+                color: activeTab === 'history' ? '#0a4b32' : '#5a6b62',
+                marginLeft: 6,
+              }}
+            >
+              Attendance History
+            </Text>
+          </TouchableOpacity>
         </View>
 
-        {isLoading ? (
-          <View style={{ padding: 40, alignItems: 'center' }}>
-            <ActivityIndicator size="large" color="#0a4b32" />
-            <Text style={{ fontSize: 13, color: '#5a6b62', marginTop: 10 }}>Fetching attendance stats...</Text>
-          </View>
-        ) : isError ? (
-          <View
-            style={{
-              backgroundColor: '#fef2f2',
-              borderRadius: 14,
-              padding: 16,
-              borderWidth: 1,
-              borderColor: '#fecaca',
-              marginBottom: 16,
-            }}
-          >
-            <Text style={{ fontSize: 13, fontWeight: '700', color: '#b91c1c' }}>
-              Failed to load attendance records
-            </Text>
-            <Text style={{ fontSize: 12, color: '#7f1d1d', marginTop: 4 }}>
-              {(error as any)?.response?.data?.message || (error as any)?.message}
-            </Text>
-            <TouchableOpacity
-              onPress={() => refetch()}
+        {activeTab === 'stats' ? (
+          <>
+            {loadingStats && (
+              <View style={{ padding: 30, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color="#0a4b32" />
+                <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 6 }}>
+                  Calculating attendance breakdown...
+                </Text>
+              </View>
+            )}
+
+            {isStatsError && (
+              <View
+                style={{
+                  backgroundColor: '#fef2f2',
+                  borderRadius: 12,
+                  padding: 12,
+                  marginBottom: 14,
+                  borderWidth: 1,
+                  borderColor: '#fecaca',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <AlertCircle size={16} color="#dc2626" />
+                <Text style={{ fontSize: 12, color: '#991b1b', flex: 1 }}>
+                  {statsError instanceof Error ? statsError.message : 'Unable to load stats.'}
+                </Text>
+              </View>
+            )}
+
+            {/* Overall Standing Card */}
+            <View
               style={{
-                marginTop: 8,
-                backgroundColor: '#dc2626',
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 8,
-                alignSelf: 'flex-start',
+                backgroundColor: '#0a4b32',
+                borderRadius: 20,
+                padding: 18,
+                marginBottom: 16,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#ffffff' }}>Retry</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#a7f3d0' }}>
+                    OVERALL ATTENDANCE RATE
+                  </Text>
+                  <Text style={{ fontSize: 32, fontWeight: '900', color: '#ffffff', marginTop: 4 }}>
+                    {Number(overallPercentage).toFixed(1)}%
+                  </Text>
+                  <Text style={{ fontSize: 12, color: '#d1fae5', marginTop: 2 }}>
+                    {attendedClasses} Present out of {totalClasses} Held Classes
+                  </Text>
+                </View>
 
-        {/* Subject-Wise Attendance Breakdown */}
-        <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f1f17', marginBottom: 12 }}>
-          Subject Breakdown
-        </Text>
+                <View
+                  style={{
+                    backgroundColor: isEligible ? 'rgba(16,185,129,0.2)' : 'rgba(244,63,94,0.25)',
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                  }}
+                >
+                  <ShieldCheck size={18} color={isEligible ? '#6ee7b7' : '#fda4af'} />
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      fontWeight: '800',
+                      color: isEligible ? '#6ee7b7' : '#fda4af',
+                      marginTop: 4,
+                    }}
+                  >
+                    {isEligible ? 'ELIGIBLE' : 'AT RISK'}
+                  </Text>
+                </View>
+              </View>
+            </View>
 
-        {subjectBreakdown.length === 0 && !isLoading ? (
-          <View
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: 14,
-              padding: 24,
-              alignItems: 'center',
-              borderWidth: 1,
-              borderColor: '#e2e8e4',
-            }}
-          >
-            <CalendarCheck size={32} color="#94a3b8" />
-            <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f1f17', marginTop: 8 }}>
-              No Subject Attendance Recorded
+            {/* Subject Breakdown */}
+            <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f1f17', marginBottom: 10 }}>
+              Subject-wise Breakdown
             </Text>
-            <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2, textAlign: 'center' }}>
-              Roll-call sessions conducted by teachers will automatically populate here.
-            </Text>
-          </View>
-        ) : (
-          subjectBreakdown.map((sub: any, idx: number) => {
-            const pct = sub.percentage ?? (sub.total > 0 ? (sub.attended / sub.total) * 100 : 0);
-            const isGood = pct >= 80;
-            return (
+
+            {subjects.length === 0 && !loadingStats ? (
               <View
-                key={sub.subjectCode || sub.subjectId || idx}
                 style={{
                   backgroundColor: '#ffffff',
                   borderRadius: 16,
-                  padding: 18,
-                  marginBottom: 12,
+                  padding: 24,
+                  alignItems: 'center',
                   borderWidth: 1,
                   borderColor: '#e2e8e4',
                 }}
               >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <View style={{ flex: 1, paddingRight: 10 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f1f17' }}>
-                      {sub.subjectName || sub.subject?.name || 'Subject'}
-                    </Text>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62', marginTop: 2 }}>
-                      Code: {sub.subjectCode || sub.subject?.code || 'N/A'}
-                    </Text>
-                  </View>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
+                  No Subject Attendance Recorded Yet
+                </Text>
+              </View>
+            ) : (
+              subjects.map((sub) => {
+                const pct = Number(sub.attendancePercentage || 0);
+                const ok = pct >= 75;
+                return (
                   <View
+                    key={sub.subjectId}
                     style={{
-                      backgroundColor: isGood ? '#ecfdf5' : '#fff1f2',
-                      paddingHorizontal: 10,
-                      paddingVertical: 4,
-                      borderRadius: 8,
+                      backgroundColor: '#ffffff',
+                      borderRadius: 16,
+                      padding: 16,
+                      marginBottom: 12,
+                      borderWidth: 1,
+                      borderColor: '#e2e8e4',
                     }}
                   >
-                    <Text
+                    <View
                       style={{
-                        fontSize: 13,
-                        fontWeight: '800',
-                        color: isGood ? '#10b981' : '#f43f5e',
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
                       }}
                     >
-                      {pct.toFixed(1)}%
-                    </Text>
+                      <View style={{ flex: 1, paddingRight: 8 }}>
+                        <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f1f17' }}>
+                          {sub.subjectName}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 2 }}>
+                          Code: {sub.subjectCode} • {sub.presentClasses}/{sub.totalClassesHeld} Present
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          backgroundColor: ok ? '#ecfdf5' : '#fff1f2',
+                          paddingHorizontal: 10,
+                          paddingVertical: 4,
+                          borderRadius: 8,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 13,
+                            fontWeight: '900',
+                            color: ok ? '#047857' : '#be123c',
+                          }}
+                        >
+                          {pct.toFixed(1)}%
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Progress bar */}
+                    <View
+                      style={{
+                        height: 6,
+                        backgroundColor: '#f1f5f9',
+                        borderRadius: 3,
+                        marginTop: 10,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <View
+                        style={{
+                          height: '100%',
+                          width: `${Math.min(100, Math.max(0, pct))}%`,
+                          backgroundColor: ok ? '#0a4b32' : '#f43f5e',
+                          borderRadius: 3,
+                        }}
+                      />
+                    </View>
+
+                    {/* Theory / Practical breakdown */}
+                    {sub.breakdown && (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          gap: 10,
+                          marginTop: 10,
+                          paddingTop: 10,
+                          borderTopWidth: 1,
+                          borderTopColor: '#f1f5f9',
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#5a6b62' }}>
+                            Theory: {sub.breakdown.theory.present}/{sub.breakdown.theory.classesHeld} (
+                            {sub.breakdown.theory.percentage.toFixed(0)}%)
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#5a6b62' }}>
+                            Practical: {sub.breakdown.practical.present}/
+                            {sub.breakdown.practical.classesHeld} (
+                            {sub.breakdown.practical.percentage.toFixed(0)}%)
+                          </Text>
+                        </View>
+                      </View>
+                    )}
                   </View>
-                </View>
-
-                {/* Progress Bar Track */}
-                <View
-                  style={{
-                    height: 8,
-                    backgroundColor: '#eef2ef',
-                    borderRadius: 4,
-                    marginTop: 12,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <View
-                    style={{
-                      height: '100%',
-                      width: `${Math.min(100, pct)}%`,
-                      backgroundColor: isGood ? '#10b981' : '#f43f5e',
-                      borderRadius: 4,
-                    }}
-                  />
-                </View>
-
-                {/* Counters */}
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
-                  <Text style={{ fontSize: 12, color: '#3c4e45' }}>
-                    Present: <Text style={{ fontWeight: '700', color: '#10b981' }}>{sub.attended || sub.presentCount || 0}</Text>
-                  </Text>
-                  <Text style={{ fontSize: 12, color: '#3c4e45' }}>
-                    Absent: <Text style={{ fontWeight: '700', color: '#f43f5e' }}>{sub.absentCount || 0}</Text>
-                  </Text>
-                  <Text style={{ fontSize: 12, color: '#3c4e45' }}>
-                    Late: <Text style={{ fontWeight: '700', color: '#f59e0b' }}>{sub.lateCount || 0}</Text>
-                  </Text>
-                  <Text style={{ fontSize: 12, color: '#3c4e45' }}>
-                    Total: <Text style={{ fontWeight: '700', color: '#0f1f17' }}>{sub.totalClasses || sub.total || 0}</Text>
-                  </Text>
-                </View>
+                );
+              })
+            )}
+          </>
+        ) : (
+          <>
+            {loadingHistory ? (
+              <View style={{ padding: 30, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color="#0a4b32" />
+                <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 6 }}>
+                  Fetching attendance logs...
+                </Text>
               </View>
-            );
-          })
+            ) : historyRecords.length === 0 ? (
+              <View
+                style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: 16,
+                  padding: 26,
+                  alignItems: 'center',
+                  borderWidth: 1,
+                  borderColor: '#e2e8e4',
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f1f17' }}>
+                  No Attendance History Found
+                </Text>
+              </View>
+            ) : (
+              historyRecords.map((item) => {
+                const isPresent = item.status === 'PRESENT';
+                return (
+                  <View
+                    key={item.id}
+                    style={{
+                      backgroundColor: '#ffffff',
+                      borderRadius: 14,
+                      padding: 14,
+                      marginBottom: 10,
+                      borderWidth: 1,
+                      borderColor: '#e2e8e4',
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <View style={{ flex: 1, paddingRight: 10 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f1f17' }}>
+                        {item.session.subject.name}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 2 }}>
+                        {item.session.date?.split('T')[0]} • {item.session.type} •{' '}
+                        {item.session.subject.code}
+                      </Text>
+                      {item.session.teacher?.user?.name && (
+                        <Text style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
+                          By {item.session.teacher.user.name}
+                        </Text>
+                      )}
+                    </View>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        backgroundColor: isPresent ? '#ecfdf5' : '#fff1f2',
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 10,
+                      }}
+                    >
+                      {isPresent ? (
+                        <CheckCircle2 size={13} color="#047857" />
+                      ) : (
+                        <XCircle size={13} color="#be123c" />
+                      )}
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '800',
+                          color: isPresent ? '#047857' : '#be123c',
+                          marginLeft: 4,
+                        }}
+                      >
+                        {item.status}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
