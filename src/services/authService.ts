@@ -1,164 +1,249 @@
 import { apiClient } from './apiClient';
 import { secureStorage } from './secureStorage';
-import { User } from '../types';
+import {
+  ActiveSession,
+  AuthResponse,
+  AuthUser,
+  CheckRollParams,
+  CheckRollResponse,
+  ClaimStudentAccountPayload,
+  ForgotPasswordPayload,
+  LoginCredentials,
+  ResetPasswordPayload,
+  StudentRegisterPayload,
+  TeacherRegisterPayload,
+  VerifyEmailPayload,
+} from '../types';
 
-export interface LoginPayload {
-  email: string;
-  password: string;
-}
-
-export interface RegisterStudentPayload {
-  name: string;
-  email: string;
-  password: string;
-  phone?: string;
-  instituteId: string;
-  departmentId: string;
-  rollNo: string;
-  registrationNo?: string;
-  semester: number;
-  shift: 'FIRST_SHIFT' | 'SECOND_SHIFT';
-  session?: string;
-  gender?: 'MALE' | 'FEMALE' | 'OTHER';
-}
-
-export interface RegisterTeacherPayload {
-  name: string;
-  email: string;
-  password: string;
-  phone?: string;
-  instituteId: string;
-  departmentId: string;
-  shift: 'FIRST_SHIFT' | 'SECOND_SHIFT';
-  designation?: string;
-  qualification?: string;
-  gender?: 'MALE' | 'FEMALE' | 'OTHER';
-}
-
-export interface ClaimStudentPayload {
-  departmentId: string;
-  shift: 'FIRST' | 'SECOND' | 'FIRST_SHIFT' | 'SECOND_SHIFT';
-  rollNo: string;
-  name?: string;
-  email: string;
-  password: string;
-  phone?: string;
-  registrationNo?: string;
+function extractAuthPayload(data: unknown): {
+  accessToken?: string;
+  refreshToken?: string;
+  user?: AuthUser;
+} {
+  const raw = data as Record<string, unknown> | undefined;
+  const nested = (raw?.data as Record<string, unknown> | undefined) || raw;
+  const tokens = nested?.tokens as Record<string, unknown> | undefined;
+  return {
+    accessToken:
+      (tokens?.accessToken as string | undefined) ||
+      (nested?.accessToken as string | undefined) ||
+      (nested?.token as string | undefined),
+    refreshToken:
+      (tokens?.refreshToken as string | undefined) ||
+      (nested?.refreshToken as string | undefined),
+    user: (nested?.user as AuthUser | undefined) || (raw?.user as AuthUser | undefined),
+  };
 }
 
 export const authService = {
-  async login(payload: LoginPayload): Promise<{ user: User; accessToken: string }> {
-    const res = await apiClient.post<any>('/auth/login', {
-      email: payload.email.trim().toLowerCase(),
-      password: payload.password,
+  async checkRoll(params: CheckRollParams): Promise<CheckRollResponse> {
+    try {
+      const query = new URLSearchParams({
+        departmentId: params.departmentId,
+        shift: params.shift,
+        rollNo: params.rollNo.trim(),
+      });
+      const res = await apiClient.get<CheckRollResponse>(
+        `/auth/check-roll?${query.toString()}`,
+        { skipAuth: true }
+      );
+      return res.data ?? { exists: false, isClaimed: false };
+    } catch {
+      return { exists: false, isClaimed: false };
+    }
+  },
+
+  async claimStudentAccount(payload: ClaimStudentAccountPayload): Promise<AuthResponse> {
+    const res = await apiClient.post<AuthResponse['data']>('/auth/claim-account', payload, {
+      skipAuth: true,
     });
-
-    const resData = res.data?.data || res.data;
-    const token = resData?.accessToken || resData?.token;
-    const refreshToken = resData?.refreshToken;
-    const user = resData?.user;
-
-    if (!token || !user) {
-      throw new Error(res.data?.message || 'Invalid credentials or response structure from server.');
+    const { accessToken, refreshToken, user } = extractAuthPayload(res.data);
+    if (accessToken) {
+      await secureStorage.setAccessToken(accessToken);
+      if (refreshToken) await secureStorage.setRefreshToken(refreshToken);
+      await secureStorage.setUserRole(user?.role || 'STUDENT');
     }
-
-    await secureStorage.setAccessToken(token);
-    if (refreshToken) {
-      await secureStorage.setRefreshToken(refreshToken);
-    }
-    if (user.role) {
-      await secureStorage.setUserRole(user.role);
-    }
-
-    return { user, accessToken: token };
+    return {
+      success: true,
+      message: res.message,
+      data: { accessToken, refreshToken, user },
+    };
   },
 
-  async adminLogin(payload: LoginPayload): Promise<{ user: User; accessToken: string }> {
-    const res = await apiClient.post<any>('/auth/administrator/login', {
-      email: payload.email.trim().toLowerCase(),
-      password: payload.password,
+  async registerStudent(payload: StudentRegisterPayload): Promise<AuthResponse> {
+    const res = await apiClient.post<AuthResponse['data']>('/auth/register/student', payload, {
+      skipAuth: true,
     });
-
-    const resData = res.data?.data || res.data;
-    const token = resData?.accessToken || resData?.token;
-    const refreshToken = resData?.refreshToken;
-    const user = resData?.user;
-
-    if (!token || !user) {
-      throw new Error(res.data?.message || 'Invalid administrator credentials.');
+    const { accessToken, refreshToken, user } = extractAuthPayload(res.data);
+    if (accessToken) {
+      await secureStorage.setAccessToken(accessToken);
+      if (refreshToken) await secureStorage.setRefreshToken(refreshToken);
+      if (user?.role) await secureStorage.setUserRole(user.role);
     }
-
-    await secureStorage.setAccessToken(token);
-    if (refreshToken) {
-      await secureStorage.setRefreshToken(refreshToken);
-    }
-    if (user.role) {
-      await secureStorage.setUserRole(user.role);
-    }
-
-    return { user, accessToken: token };
+    return {
+      success: true,
+      message: res.message,
+      data: { accessToken, refreshToken, user },
+    };
   },
 
-  async registerStudent(payload: RegisterStudentPayload): Promise<any> {
-    const res = await apiClient.post('/auth/register/student', payload);
-    const resData = res.data?.data || res.data;
-    const token = resData?.accessToken || resData?.token;
-    if (token) {
-      await secureStorage.setAccessToken(token);
-      if (resData.refreshToken) await secureStorage.setRefreshToken(resData.refreshToken);
-      if (resData.user?.role) await secureStorage.setUserRole(resData.user.role);
+  async registerTeacher(payload: TeacherRegisterPayload): Promise<AuthResponse> {
+    const res = await apiClient.post<AuthResponse['data']>('/auth/register/teacher', payload, {
+      skipAuth: true,
+    });
+    const { accessToken, refreshToken, user } = extractAuthPayload(res.data);
+    if (accessToken) {
+      await secureStorage.setAccessToken(accessToken);
+      if (refreshToken) await secureStorage.setRefreshToken(refreshToken);
+      if (user?.role) await secureStorage.setUserRole(user.role);
     }
-    return res.data;
+    return {
+      success: true,
+      message: res.message,
+      data: { accessToken, refreshToken, user },
+    };
   },
 
-  async registerTeacher(payload: RegisterTeacherPayload): Promise<any> {
-    const res = await apiClient.post('/auth/register/teacher', payload);
-    const resData = res.data?.data || res.data;
-    const token = resData?.accessToken || resData?.token;
-    if (token) {
-      await secureStorage.setAccessToken(token);
-      if (resData.refreshToken) await secureStorage.setRefreshToken(resData.refreshToken);
-      if (resData.user?.role) await secureStorage.setUserRole(resData.user.role);
-    }
-    return res.data;
-  },
-
-  async claimStudentAccount(payload: ClaimStudentPayload): Promise<any> {
-    const res = await apiClient.post('/auth/claim-account', payload);
-    const resData = res.data?.data || res.data;
-    const token = resData?.tokens?.accessToken || resData?.accessToken || resData?.token;
-    if (token) {
-      await secureStorage.setAccessToken(token);
-      const refresh = resData?.tokens?.refreshToken || resData?.refreshToken;
-      if (refresh) await secureStorage.setRefreshToken(refresh);
-      const role = resData?.student?.user?.role || 'STUDENT';
-      await secureStorage.setUserRole(role);
-    }
-    return res.data;
-  },
-
-  async checkStudentRoll(params: { departmentId: string; shift: string; rollNo: string }) {
-    const res = await apiClient.get<any>(
-      `/auth/check-roll?departmentId=${encodeURIComponent(params.departmentId)}&shift=${encodeURIComponent(
-        params.shift
-      )}&rollNo=${encodeURIComponent(params.rollNo.trim())}`
+  async verifyEmailOtp(payload: VerifyEmailPayload): Promise<AuthResponse> {
+    const res = await apiClient.post<AuthResponse['data']>(
+      '/auth/verify-email',
+      {
+        email: payload.email,
+        otp: payload.otp || payload.code,
+      },
+      { skipAuth: true }
     );
-    return res.data?.data || res.data;
+    return {
+      success: true,
+      message: res.message || 'Institutional email verified successfully.',
+      data: res.data,
+    };
   },
 
-  async getMe(): Promise<User> {
-    const res = await apiClient.get<any>('/auth/me');
-    const data = res.data?.data || res.data?.user || res.data;
-    return data;
+  async resendEmailOtp(payload: { email: string }): Promise<AuthResponse> {
+    const res = await apiClient.post<AuthResponse['data']>(
+      '/auth/resend-email-otp',
+      payload,
+      { skipAuth: true }
+    );
+    return {
+      success: true,
+      message: res.message || `A new 6-digit confirmation code has been sent to ${payload.email}.`,
+      data: res.data,
+    };
+  },
+
+  async login(
+    credentials: LoginCredentials
+  ): Promise<{ user: AuthUser; accessToken: string; refreshToken?: string }> {
+    const res = await apiClient.post<AuthResponse['data']>(
+      '/auth/login',
+      {
+        email: credentials.email.trim().toLowerCase(),
+        password: credentials.password,
+      },
+      { skipAuth: true }
+    );
+
+    const { accessToken, refreshToken, user } = extractAuthPayload(res.data);
+    if (!accessToken || !user) {
+      throw new Error(res.message || 'Invalid credentials or response structure.');
+    }
+
+    await secureStorage.setAccessToken(accessToken);
+    if (refreshToken) await secureStorage.setRefreshToken(refreshToken);
+    if (user.role) await secureStorage.setUserRole(user.role);
+
+    return { user, accessToken, refreshToken };
+  },
+
+  async adminLogin(
+    credentials: LoginCredentials
+  ): Promise<{ user: AuthUser; accessToken: string; refreshToken?: string }> {
+    const res = await apiClient.post<AuthResponse['data']>(
+      '/auth/administrator/login',
+      {
+        email: credentials.email.trim().toLowerCase(),
+        password: credentials.password,
+      },
+      { skipAuth: true }
+    );
+
+    const { accessToken, refreshToken, user } = extractAuthPayload(res.data);
+    if (!accessToken || !user) {
+      throw new Error(res.message || 'Invalid admin credentials.');
+    }
+
+    await secureStorage.setAccessToken(accessToken);
+    if (refreshToken) await secureStorage.setRefreshToken(refreshToken);
+    if (user.role) await secureStorage.setUserRole(user.role);
+
+    return { user, accessToken, refreshToken };
+  },
+
+  async refreshToken(refreshToken: string): Promise<{ accessToken: string; refreshToken?: string }> {
+    const res = await apiClient.post<{ accessToken: string; refreshToken?: string }>(
+      '/auth/refresh',
+      { refreshToken },
+      { skipAuth: true }
+    );
+    return res.data!;
   },
 
   async logout(): Promise<void> {
     try {
-      await apiClient.post('/auth/logout');
+      const refreshToken = await secureStorage.getRefreshToken();
+      await apiClient.post('/auth/logout', { refreshToken });
     } catch {
       // ignore
     } finally {
       await secureStorage.clearAllTokens();
     }
+  },
+
+  async logoutAllDevices(): Promise<void> {
+    try {
+      await apiClient.post('/auth/logout-all');
+    } catch {
+      // ignore
+    } finally {
+      await secureStorage.clearAllTokens();
+    }
+  },
+
+  async forgotPassword(payload: ForgotPasswordPayload): Promise<AuthResponse> {
+    const res = await apiClient.post<AuthResponse['data']>('/auth/forgot-password', payload, {
+      skipAuth: true,
+    });
+    return {
+      success: true,
+      message: res.message,
+      data: res.data,
+    };
+  },
+
+  async resetPassword(payload: ResetPasswordPayload): Promise<AuthResponse> {
+    const res = await apiClient.post<AuthResponse['data']>('/auth/reset-password', payload, {
+      skipAuth: true,
+    });
+    return {
+      success: true,
+      message: res.message,
+      data: res.data,
+    };
+  },
+
+  async getActiveSessions(): Promise<ActiveSession[]> {
+    const res = await apiClient.get<ActiveSession[]>('/auth/sessions');
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  async revokeSession(sessionId: string): Promise<void> {
+    await apiClient.delete(`/auth/sessions/${sessionId}`);
+  },
+
+  async getMe(): Promise<AuthUser> {
+    const res = await apiClient.get<AuthUser>('/users/profile');
+    return res.data!;
   },
 };
