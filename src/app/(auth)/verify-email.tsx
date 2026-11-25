@@ -234,3 +234,240 @@ export default function VerifyEmailScreen() {
               </Text>
             </View>
           </View>
+
+          {/* Main Centered Content */}
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <Text
+              style={{
+                fontSize: 23,
+                fontWeight: '900',
+                color: '#0f1f17',
+                textAlign: 'center',
+                letterSpacing: -0.4,
+              }}
+            >
+              Verify Institutional Email
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: '#5a6b62',
+                textAlign: 'center',
+                marginTop: 6,
+                lineHeight: 19,
+                paddingHorizontal: 8,
+              }}
+            >
+              Please enter the 6-digit confirmation security PIN sent to your email to activate
+              portal access.
+            </Text>
+
+            {/* Dispatched Email Card */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#f0f7f3',
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                borderRadius: 14,
+                paddingHorizontal: 14,
+                paddingVertical: 12,
+                marginTop: 20,
+                marginBottom: 22,
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
+                  backgroundColor: '#dcefe5',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 12,
+                }}
+              >
+                <Mail size={18} color="#0a4b32" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 11, color: '#5a6b62' }}>
+                  Verification PIN dispatched to:
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{ fontSize: 13, fontWeight: '800', color: '#0f1f17', marginTop: 2 }}
+                >
+                  {email}
+                </Text>
+              </View>
+            </View>
+
+            {/* Label + Valid Timer */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f1f17' }}>
+                Enter 6-Digit Security PIN
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <ShieldCheck size={13} color="#c48b28" />
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#c48b28', marginLeft: 4 }}>
+                  Valid for 2 minutes
+                </Text>
+              </View>
+            </View>
+
+            {/* 6 OTP Boxes */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: boxGap,
+                marginBottom: 14,
+              }}
+            >
+              {digits.map((digit, index) => (
+                <TextInput
+                  key={index}
+                  ref={(el) => {
+                    inputRefs.current[index] = el;
+                  }}
+                  value={digit}
+                  onChangeText={(text) => handleDigitChange(text, index)}
+                  onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, index)}
+                  keyboardType="number-pad"
+                  maxLength={index === 0 ? 6 : 1}
+                  textAlign="center"
+                  selectTextOnFocus
+                  style={{
+                    width: otpBoxWidth,
+                    minWidth: 0,
+                    height: 52,
+                    borderRadius: 12,
+                    borderWidth: digit ? 1.5 : 1,
+                    borderColor: digit ? '#0a4b32' : '#dce3df',
+                    backgroundColor: digit ? '#f0f7f3' : '#ffffff',
+                    fontSize: 20,
+                    fontWeight: '900',
+                    color: '#0f1f17',
+                    textAlign: 'center',
+                    paddingHorizontal: 0,
+                  }}
+                />
+              ))}
+            </View>
+
+            {/* Resend Code Row */}
+            <View style={{ alignItems: 'flex-end', marginBottom: 18 }}>
+              <TouchableOpacity
+                onPress={handleResendOtp}
+                disabled={secondsLeft > 0 || resending}
+                style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}
+              >
+                <RotateCcw
+                  size={13}
+                  color={secondsLeft > 0 ? '#94a3b8' : '#0a4b32'}
+                  style={{ marginRight: 5 }}
+                />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: secondsLeft > 0 ? '600' : '800',
+                    color: secondsLeft > 0 ? '#5a6b62' : '#0a4b32',
+                  }}
+                >
+                  {resending
+                    ? 'Sending...'
+                    : secondsLeft > 0
+                    ? `Resend code in ${formatTimer(secondsLeft)}`
+                    : 'Resend Verification Code'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Confirm Button */}
+            <TouchableOpacity
+              onPress={handleVerify}
+              disabled={!isComplete || loading}
+              activeOpacity={0.85}
+              style={{
+                backgroundColor: isComplete ? '#0a4b32' : '#85a697',
+                borderRadius: 12,
+                height: 50,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <>
+                  <Mail size={16} color="#ffffff" style={{ marginRight: 8 }} />
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff', marginRight: 6 }}>
+                    Confirm &amp; Activate Account
+                  </Text>
+                  <ArrowRight size={15} color="#ffffff" />
+                </>
+              )}
+            </TouchableOpacity>
+
+            {/* Return to Sign In */}
+            <TouchableOpacity
+              onPress={() => router.replace('/(auth)/login')}
+              style={{ alignItems: 'center', marginTop: 20, paddingVertical: 6 }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#0a4b32' }}>
+                Return to Portal Sign In
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Fixed Bottom Legal Footer */}
+        <View
+          style={{
+            paddingHorizontal: 18,
+            paddingVertical: 10,
+            backgroundColor: '#ffffff',
+            borderTopWidth: 1,
+            borderTopColor: '#f1f5f9',
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 11,
+              color: '#94a3b8',
+              textAlign: 'center',
+              lineHeight: 16,
+            }}
+          >
+            Authorized access only for verified students, faculty &amp; administrators.
+          </Text>
+        </View>
+      </KeyboardAvoidingView>
+
+      <CustomAlertModal
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        variant={alertState.variant}
+        hideButton={alertState.variant === 'success'}
+        autoCloseMs={alertState.autoCloseMs}
+        buttonText="Try Again"
+        onClose={() => {
+          const cb = alertState.onDone;
+          setAlertState((prev) => ({ ...prev, visible: false, onDone: undefined }));
+          if (cb) cb();
+        }}
+      />
+    </SafeAreaView>
+  );
+}
