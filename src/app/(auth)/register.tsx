@@ -254,4 +254,260 @@ export default function RegisterScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-// step 1/5
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingTop: 8,
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View>
+          {/* Top Bar */}
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 10,
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/(auth)/welcome');
+                }
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}
+            >
+              <ArrowLeft size={16} color="#5a6b62" />
+              <Text style={{ fontSize: 13, fontWeight: '600', color: '#5a6b62', marginLeft: 5 }}>
+                Back
+              </Text>
+            </TouchableOpacity>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 9,
+                  backgroundColor: '#0a4b32',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 7,
+                }}
+              >
+                <GraduationCap size={17} color="#ffffff" />
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f1f17' }}>
+                bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+              </Text>
+            </View>
+          </View>
+
+          {/* Header */}
+          <View style={{ alignItems: 'center', marginBottom: 10 }}>
+            <Text
+              style={{
+                fontSize: 20,
+                fontWeight: '900',
+                color: '#0f1f17',
+                textAlign: 'center',
+                letterSpacing: -0.4,
+              }}
+            >
+              Create Digital Campus Account
+            </Text>
+            <Text
+              style={{
+                fontSize: 11.5,
+                color: '#5a6b62',
+                textAlign: 'center',
+                marginTop: 3,
+                lineHeight: 16,
+                paddingHorizontal: 10,
+              }}
+            >
+              Choose your role as Student or Teacher and enter verified academic credentials.
+            </Text>
+          </View>
+
+          {/* 3-Step Progress Stepper */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: '#ffffff',
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+              paddingHorizontal: 12,
+              paddingVertical: 7,
+              marginBottom: 12,
+            }}
+          >
+            {[1, 2, 3].map((num, idx) => {
+              const isCompleted = step > num;
+              const isActive = step === num;
+              return (
+                <React.Fragment key={num}>
+                  <View
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 14,
+                      backgroundColor: isCompleted || isActive ? '#0a4b32' : '#f1f5f9',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {isCompleted ? (
+                      <Check size={14} color="#ffffff" />
+                    ) : (
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '800',
+                          color: isActive ? '#ffffff' : '#5a6b62',
+                        }}
+                      >
+                        {num}
+                      </Text>
+                    )}
+                  </View>
+                  {idx < 2 && (
+                    <View
+                      style={{
+                        flex: 1,
+                        height: 2,
+                        backgroundColor: step > num ? '#0a4b32' : '#e2e8e4',
+                        marginHorizontal: 8,
+                      }}
+                    />
+                  )}
+                </React.Fragment>
+              );
+            })}
+
+            <TouchableOpacity
+              onPress={handleReset}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={{ marginLeft: 12, padding: 2 }}
+            >
+              <RotateCcw size={15} color="#5a6b62" />
+            </TouchableOpacity>
+          </View>
+
+          {/* ================= STEP 1 ================= */}
+          {step === 1 && (
+            <View>
+              {/* Role Cards */}
+              <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
+                <TouchableOpacity
+                  onPress={() => setRole('student')}
+                  activeOpacity={0.85}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    padding: 10,
+                    borderRadius: 12,
+                    borderWidth: role === 'student' ? 1.5 : 1,
+                    borderColor: role === 'student' ? '#0a4b32' : '#dce3df',
+                    backgroundColor: role === 'student' ? '#f0f7f3' : '#ffffff',
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 9,
+                      backgroundColor: role === 'student' ? '#0a4b32' : '#f4f6f5',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginRight: 8,
+                    }}
+                  >
+                    <GraduationCap
+                      size={16}
+                      color={role === 'student' ? '#ffffff' : '#5a6b62'}
+                    />
+                  </View>
+                  <View>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f1f17' }}>
+                      Student
+                    </Text>
+                    <Text style={{ fontSize: 10, color: '#5a6b62' }}>Enrollment</Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => setRole('teacher')}
+                  activeOpacity={0.85}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    padding: 10,
+                    borderRadius: 12,
+                    borderWidth: role === 'teacher' ? 1.5 : 1,
+                    borderColor: role === 'teacher' ? '#0a4b32' : '#dce3df',
+                    backgroundColor: role === 'teacher' ? '#f0f7f3' : '#ffffff',
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 9,
+                      backgroundColor: role === 'teacher' ? '#0a4b32' : '#f4f6f5',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginRight: 8,
+                    }}
+                  >
+                    <Briefcase
+                      size={16}
+                      color={role === 'teacher' ? '#ffffff' : '#5a6b62'}
+                    />
+                  </View>
+                  <View>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f1f17' }}>
+                      Teacher
+                    </Text>
+                    <Text style={{ fontSize: 10, color: '#5a6b62' }}>Faculty</Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+
+              {/* Full Name */}
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#0f1f17', marginBottom: 4 }}>
+                Full Name *
+              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  borderRadius: 11,
+                  borderWidth: 1,
+                  borderColor: '#dce3df',
+                  paddingHorizontal: 11,
+                  height: 42,
+                  marginBottom: 10,
+                }}
+              >
+                <User size={15} color="#5a6b62" />
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Enter your full name"
+                  placeholderTextColor="#94a3b8"
+                  style={{ flex: 1, marginLeft: 8, fontSize: 13, color: '#0f1f17' }}
+                />
+// step 2/5
