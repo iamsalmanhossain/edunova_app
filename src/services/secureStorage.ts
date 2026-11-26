@@ -5,6 +5,7 @@ const STORAGE_KEYS = {
   TOKEN: 'edunova_token',
   REFRESH_TOKEN: 'edunova_refresh_token',
   USER_ROLE: 'edunova_user_role',
+  USER: 'edunova_user',
   BIOMETRIC_ENABLED: 'edunova_biometric_enabled',
   SELECTED_INSTITUTE_ID: 'edunova_institute_id',
 } as const;
@@ -59,46 +60,4 @@ export const secureStorage = {
 
   async setAccessToken(token: string): Promise<void> {
     return this.setItem(STORAGE_KEYS.TOKEN, token);
-  },
-
-  async getRefreshToken(): Promise<string | null> {
-    return this.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-  },
-
-  async setRefreshToken(token: string): Promise<void> {
-    return this.setItem(STORAGE_KEYS.REFRESH_TOKEN, token);
-  },
-
-  async getUserRole(): Promise<string | null> {
-    return this.getItem(STORAGE_KEYS.USER_ROLE);
-  },
-
-  async setUserRole(role: string): Promise<void> {
-    return this.setItem(STORAGE_KEYS.USER_ROLE, role);
-  },
-
-  async isBiometricEnabled(): Promise<boolean> {
-    const val = await this.getItem(STORAGE_KEYS.BIOMETRIC_ENABLED);
-    return val === 'true';
-  },
-
-  async setBiometricEnabled(enabled: boolean): Promise<void> {
-    return this.setItem(STORAGE_KEYS.BIOMETRIC_ENABLED, enabled ? 'true' : 'false');
-  },
-
-  async getSelectedInstituteId(): Promise<string | null> {
-    return this.getItem(STORAGE_KEYS.SELECTED_INSTITUTE_ID);
-  },
-
-  async setSelectedInstituteId(id: string): Promise<void> {
-    return this.setItem(STORAGE_KEYS.SELECTED_INSTITUTE_ID, id);
-  },
-
-  async clearAllTokens(): Promise<void> {
-    await Promise.all([
-      this.deleteItem(STORAGE_KEYS.TOKEN),
-      this.deleteItem(STORAGE_KEYS.REFRESH_TOKEN),
-      this.deleteItem(STORAGE_KEYS.USER_ROLE),
-    ]);
-  },
-};
+// step 1/2
