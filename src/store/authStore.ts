@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { AuthUser, Institute, ShiftType } from '../types';
 import { secureStorage } from '../services/secureStorage';
-import { setSessionExpiredCallback } from '../services/apiClient';
+import { refreshAccessToken, setSessionExpiredCallback } from '../services/apiClient';
 import { authService } from '../services/authService';
 import { DEFAULT_INSTITUTE } from '../constants/brand';
 
@@ -63,94 +63,4 @@ export const useAuthStore = create<AuthState>((set, get) => {
       },
     ],
 
-    setUser: (user) => {
-      const resolvedShift: ShiftType =
-        user?.studentProfile?.shift || user?.teacherProfile?.shift || 'FIRST_SHIFT';
-      set({
-        user,
-        isAuthenticated: !!user,
-        activeShift: resolvedShift,
-      });
-    },
-
-    updateUser: (patch) => {
-      const current = get().user;
-      if (!current) return;
-      set({ user: { ...current, ...patch } });
-    },
-
-    setActiveShift: (shift) => {
-      set({ activeShift: shift });
-    },
-
-    setBiometricEnabled: async (enabled) => {
-      await secureStorage.setBiometricEnabled(enabled);
-      set({ biometricEnabled: enabled });
-    },
-
-    setCurrentInstitute: async (institute) => {
-      await secureStorage.setSelectedInstituteId(institute.id);
-      set({ currentInstitute: institute });
-    },
-
-    addInstitute: (institute) => {
-      const list = get().availableInstitutes;
-      if (!list.some((inst) => inst.id === institute.id)) {
-        set({ availableInstitutes: [...list, institute] });
-      }
-    },
-
-    initializeAuth: async () => {
-      set({ isLoading: true });
-      try {
-        const token = await secureStorage.getAccessToken();
-        const isBio = await secureStorage.isBiometricEnabled();
-        const savedInstituteId = await secureStorage.getSelectedInstituteId();
-
-        const institutes = get().availableInstitutes;
-        const matched = institutes.find((i) => i.id === savedInstituteId) || DEFAULT_INSTITUTE;
-
-        if (token) {
-          try {
-            const me = await authService.getMe();
-            const resolvedShift: ShiftType =
-              me?.studentProfile?.shift || me?.teacherProfile?.shift || 'FIRST_SHIFT';
-            set({
-              user: me,
-              isAuthenticated: !!me,
-              activeShift: resolvedShift,
-              biometricEnabled: isBio,
-              currentInstitute: matched,
-              isLoading: false,
-            });
-          } catch {
-            set({
-              biometricEnabled: isBio,
-              currentInstitute: matched,
-              isLoading: false,
-            });
-          }
-        } else {
-          set({
-            user: null,
-            isAuthenticated: false,
-            biometricEnabled: isBio,
-            currentInstitute: matched,
-            isLoading: false,
-          });
-        }
-      } catch (e) {
-        console.warn('Init auth failed:', e);
-        set({ isLoading: false });
-      }
-    },
-
-    logout: async () => {
-      await authService.logout();
-      set({
-        user: null,
-        isAuthenticated: false,
-      });
-    },
-  };
-});
+// step 1/3
