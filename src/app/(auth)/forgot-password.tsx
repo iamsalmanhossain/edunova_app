@@ -185,4 +185,67 @@ export default function ForgotPasswordScreen() {
               recovery PIN.
             </Text>
 
-// step 3/5
+            {/* Email Input */}
+            <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17', marginBottom: 6 }}>
+              Institutional Email Address *
+            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#ffffff',
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                paddingHorizontal: 12,
+                height: 48,
+                marginBottom: 8,
+              }}
+            >
+              <Mail size={17} color="#5a6b62" />
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                placeholder="e.g. user@kigpi.gov.bd"
+                placeholderTextColor="#94a3b8"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{
+                  flex: 1,
+                  marginLeft: 10,
+                  fontSize: 14,
+                  color: '#0f1f17',
+                }}
+              />
+            </View>
+            <Text style={{ fontSize: 11, color: '#5a6b62', marginBottom: 20, lineHeight: 16 }}>
+              Enter the email address registered with your student or teacher profile.
+            </Text>
+
+            <TouchableOpacity
+              onPress={handleSubmit}
+              disabled={loading}
+              activeOpacity={0.85}
+              style={{
+                backgroundColor: '#0a4b32',
+                borderRadius: 12,
+                height: 50,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                shadowColor: '#0a4b32',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.22,
+                shadowRadius: 8,
+                elevation: 4,
+              }}
+            >
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <>
+                  <KeyRound size={16} color="#ffffff" style={{ marginRight: 8 }} />
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff', marginRight: 6 }}>
+                    Send Recovery PIN
+// step 4/5
