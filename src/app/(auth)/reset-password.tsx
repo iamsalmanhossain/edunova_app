@@ -280,4 +280,75 @@ export default function ResetPasswordScreen() {
                 paddingHorizontal: 12,
                 height: 48,
                 marginBottom: 8,
-// step 4/6
+              }}
+            >
+              <Lock size={16} color="#5a6b62" />
+              <TextInput
+                value={newPassword}
+                onChangeText={setNewPassword}
+                placeholder="Enter new password"
+                placeholderTextColor="#94a3b8"
+                secureTextEntry={!showPassword}
+                style={{ flex: 1, marginLeft: 9, fontSize: 14, color: '#0f1f17' }}
+              />
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={{ padding: 4 }}>
+                {showPassword ? (
+                  <EyeOff size={16} color="#5a6b62" />
+                ) : (
+                  <Eye size={16} color="#5a6b62" />
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {/* Strength Bar */}
+            <View style={{ flexDirection: 'row', gap: 5, marginBottom: 14 }}>
+              {[1, 2, 3, 4].map((lvl) => (
+                <View
+                  key={lvl}
+                  style={{
+                    flex: 1,
+                    height: 4,
+                    borderRadius: 2,
+                    backgroundColor: strength >= lvl ? strengthInfo.color : '#e2e8e4',
+                  }}
+                />
+              ))}
+            </View>
+
+            {/* Confirm Password */}
+            <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17', marginBottom: 6 }}>
+              Confirm New Password *
+            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                paddingHorizontal: 12,
+                height: 48,
+                marginBottom: 20,
+              }}
+            >
+              <ShieldCheck size={16} color="#5a6b62" />
+              <TextInput
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                placeholder="Re-enter new password"
+                placeholderTextColor="#94a3b8"
+                secureTextEntry={!showConfirm}
+                style={{ flex: 1, marginLeft: 9, fontSize: 14, color: '#0f1f17' }}
+              />
+              <TouchableOpacity onPress={() => setShowConfirm(!showConfirm)} style={{ padding: 4 }}>
+                {showConfirm ? (
+                  <EyeOff size={16} color="#5a6b62" />
+                ) : (
+                  <Eye size={16} color="#5a6b62" />
+                )}
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleReset}
+// step 5/6
