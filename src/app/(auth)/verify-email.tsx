@@ -132,4 +132,71 @@ export default function VerifyEmailScreen() {
 
       showPopup('Invalid Verification PIN', friendlyMsg, 'error', undefined, () => {
         setDigits(Array(OTP_LENGTH).fill(''));
-// step 2/8
+        inputRefs.current[0]?.focus();
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDigitChange = (text: string, index: number) => {
+    if (text.length > 0 && /[^0-9]/.test(text)) {
+      showPopup(
+        'Numbers Only',
+        'Please enter digits (0–9) only. Letters or special characters are not allowed in the 6-digit security PIN.'
+      );
+      return;
+    }
+
+    const cleaned = text.replace(/\D/g, '');
+
+    // Handle pasting full OTP (4-6+ digits)
+    if (cleaned.length >= OTP_LENGTH) {
+      const next = Array(OTP_LENGTH).fill('');
+      for (let i = 0; i < OTP_LENGTH; i++) {
+        next[i] = cleaned[i] || '';
+      }
+      setDigits(next);
+      inputRefs.current[OTP_LENGTH - 1]?.focus();
+      const fullCode = next.join('');
+      if (fullCode.length === OTP_LENGTH) {
+        verifyOtpCode(fullCode);
+      }
+      return;
+    }
+
+    // Handle deletion (empty string) -> clear current box and move focus back in 1 step
+    if (cleaned.length === 0) {
+      const next = [...digits];
+      next[index] = '';
+      setDigits(next);
+      if (index > 0) {
+        inputRefs.current[index - 1]?.focus();
+      }
+      return;
+    }
+
+    // Ensure strictly 1 digit per box (if box already had a digit, keep only the newly typed digit)
+    const singleDigit =
+      cleaned.length > 1
+        ? cleaned.replace(digits[index], '').slice(-1) || cleaned.slice(-1)
+        : cleaned;
+
+    const next = [...digits];
+    next[index] = singleDigit;
+    setDigits(next);
+
+    if (singleDigit && index < OTP_LENGTH - 1) {
+      inputRefs.current[index + 1]?.focus();
+    }
+
+    const fullCode = next.join('');
+    if (singleDigit && fullCode.length === OTP_LENGTH && next.every((d) => /^\d$/.test(d))) {
+      verifyOtpCode(fullCode);
+    }
+  };
+
+  const handleKeyPress = (key: string, index: number) => {
+    if (key === 'Backspace' && !digits[index] && index > 0) {
+      const next = [...digits];
+// step 3/8
