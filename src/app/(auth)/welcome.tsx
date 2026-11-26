@@ -306,4 +306,310 @@ function SlideIllustration({
         <Sparkles size={12} color="#c48b28" />
         <Text
           style={{
-// step 1/2
+            fontSize: 11,
+            fontWeight: '800',
+            color: '#0a4b32',
+            marginLeft: 5,
+          }}
+        >
+          {slide.badgeText}
+        </Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+export default function WelcomeScreen() {
+  const { width } = useWindowDimensions();
+  const slideWidth = Math.min(width, 480);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const floatAnim = useRef(new Animated.Value(0)).current;
+  const orbitAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideUpAnim = useRef(new Animated.Value(18)).current;
+
+  const useNativeDriver = Platform.OS !== 'web';
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver,
+      }),
+      Animated.timing(slideUpAnim, {
+        toValue: 0,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver,
+      }),
+    ]).start();
+
+    const floatLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatAnim, {
+          toValue: 1,
+          duration: 2200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver,
+        }),
+        Animated.timing(floatAnim, {
+          toValue: 0,
+          duration: 2200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver,
+        }),
+      ])
+    );
+
+    const orbitLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(orbitAnim, {
+          toValue: 1,
+          duration: 2600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver,
+        }),
+        Animated.timing(orbitAnim, {
+          toValue: 0,
+          duration: 2600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver,
+        }),
+      ])
+    );
+
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver,
+        }),
+      ])
+    );
+
+    floatLoop.start();
+    orbitLoop.start();
+    pulseLoop.start();
+
+    return () => {
+      floatLoop.stop();
+      orbitLoop.stop();
+      pulseLoop.stop();
+    };
+  }, []);
+
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const offsetX = e.nativeEvent.contentOffset.x;
+    const idx = Math.round(offsetX / slideWidth);
+    if (idx >= 0 && idx < SLIDES.length && idx !== activeIndex) {
+      setActiveIndex(idx);
+    }
+  };
+
+  const goToSlide = (idx: number) => {
+    setActiveIndex(idx);
+    scrollRef.current?.scrollTo({ x: idx * slideWidth, animated: true });
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
+      <Animated.View
+        style={{
+          flex: 1,
+          opacity: fadeAnim,
+          transform: [{ translateY: slideUpAnim }],
+          justifyContent: 'space-between',
+          paddingVertical: 20,
+          alignItems: 'center',
+        }}
+      >
+        {/* Top Centered Logo + Brand */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: 18,
+          }}
+        >
+          <View
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              backgroundColor: '#0a4b32',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 9,
+              shadowColor: '#0a4b32',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.2,
+              shadowRadius: 6,
+              elevation: 3,
+            }}
+          >
+            <GraduationCap size={22} color="#c48b28" />
+          </View>
+          <Text
+            style={{
+              fontSize: 22,
+              fontWeight: '900',
+              color: '#0f1f17',
+              letterSpacing: -0.4,
+            }}
+          >
+            bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+          </Text>
+        </View>
+
+        {/* Center Swipeable Carousel */}
+        <View style={{ width: slideWidth, flex: 1, justifyContent: 'center' }}>
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            pagingEnabled
+            snapToInterval={slideWidth}
+            decelerationRate="fast"
+            showsHorizontalScrollIndicator={false}
+            onScroll={handleScroll}
+            onMomentumScrollEnd={handleScroll}
+            scrollEventThrottle={16}
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ alignItems: 'center' }}
+          >
+            {SLIDES.map((slide) => (
+              <View
+                key={slide.id}
+                style={{
+                  width: slideWidth,
+                  paddingHorizontal: 22,
+                  alignItems: 'center',
+                }}
+              >
+                <View style={{ width: '100%' }}>
+                  <SlideIllustration
+                    slide={slide}
+                    floatAnim={floatAnim}
+                    orbitAnim={orbitAnim}
+                    pulseAnim={pulseAnim}
+                  />
+                </View>
+
+                <Text
+                  style={{
+                    fontSize: 26,
+                    fontWeight: '900',
+                    color: '#0f1f17',
+                    textAlign: 'center',
+                    marginTop: 18,
+                    letterSpacing: -0.4,
+                  }}
+                >
+                  {slide.title}
+                </Text>
+
+                <Text
+                  style={{
+                    fontSize: 13,
+                    color: '#5a6b62',
+                    textAlign: 'center',
+                    lineHeight: 20,
+                    marginTop: 8,
+                    paddingHorizontal: 6,
+                  }}
+                >
+                  {slide.description}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+
+          {/* Pagination Dots */}
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginTop: 22,
+              marginBottom: 24,
+              gap: 7,
+            }}
+          >
+            {SLIDES.map((s, idx) => {
+              const isActive = idx === activeIndex;
+              return (
+                <TouchableOpacity
+                  key={s.id}
+                  onPress={() => goToSlide(idx)}
+                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                >
+                  <View
+                    style={{
+                      width: isActive ? 22 : 7,
+                      height: 7,
+                      borderRadius: 4,
+                      backgroundColor: isActive ? '#0a4b32' : '#dce3df',
+                    }}
+                  />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Bottom CTA Section */}
+        <View style={{ width: slideWidth, paddingHorizontal: 18, paddingBottom: 8 }}>
+          <TouchableOpacity
+            onPress={() => router.push('/(auth)/register')}
+            activeOpacity={0.85}
+            style={{
+              backgroundColor: '#0a4b32',
+              borderRadius: 14,
+              height: 52,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#0a4b32',
+              shadowOffset: { width: 0, height: 5 },
+              shadowOpacity: 0.25,
+              shadowRadius: 10,
+              elevation: 5,
+            }}
+          >
+            <Text style={{ fontSize: 16, fontWeight: '800', color: '#ffffff', marginRight: 8 }}>
+              Get Started
+            </Text>
+            <ArrowRight size={18} color="#c48b28" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => router.push('/(auth)/login')}
+            activeOpacity={0.7}
+            style={{
+              marginTop: 14,
+              alignItems: 'center',
+              paddingVertical: 6,
+            }}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0a4b32' }}>
+              Log In
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </Animated.View>
+    </SafeAreaView>
+  );
+}
