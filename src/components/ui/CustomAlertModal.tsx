@@ -136,4 +136,143 @@ export function CustomAlertModal({
       Animated.sequence([
         Animated.parallel([
           Animated.timing(ringScaleAnim, {
-// step 1/3
+            toValue: 1.38,
+            duration: 950,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver,
+          }),
+          Animated.timing(ringOpacityAnim, {
+            toValue: 0,
+            duration: 950,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver,
+          }),
+        ]),
+        Animated.parallel([
+          Animated.timing(ringScaleAnim, {
+            toValue: 0.9,
+            duration: 0,
+            useNativeDriver,
+          }),
+          Animated.timing(ringOpacityAnim, {
+            toValue: 0.55,
+            duration: 0,
+            useNativeDriver,
+          }),
+        ]),
+      ])
+    );
+
+    const startTimer = setTimeout(() => {
+      entranceAnim.start();
+      if (variant === 'success') {
+        checkDrawAnim.start();
+        ringLoop.start();
+      }
+    }, 20);
+
+    let closeTimer: ReturnType<typeof setTimeout> | undefined;
+    if (autoCloseMs && autoCloseMs > 0) {
+      closeTimer = setTimeout(() => {
+        onClose();
+      }, autoCloseMs);
+    }
+
+    return () => {
+      clearTimeout(startTimer);
+      if (closeTimer) clearTimeout(closeTimer);
+      entranceAnim.stop();
+      checkDrawAnim.stop();
+      ringLoop.stop();
+    };
+  }, [visible, autoCloseMs, variant]);
+
+  const isError = variant === 'error';
+  const isSuccess = variant === 'success';
+  const isWarning = variant === 'warning';
+
+  const iconBg = isError
+    ? '#fef2f2'
+    : isSuccess
+    ? '#ecfdf5'
+    : isWarning
+    ? '#fef8ec'
+    : '#f0f7f3';
+
+  const iconColor = isError
+    ? '#dc2626'
+    : isSuccess
+    ? '#0a4b32'
+    : isWarning
+    ? '#c48b28'
+    : '#0a4b32';
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: 'rgba(15, 31, 23, 0.55)',
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingHorizontal: 20,
+        }}
+      >
+        <Animated.View
+          style={{
+            width: '100%',
+            maxWidth: 380,
+            backgroundColor: '#ffffff',
+            borderRadius: 22,
+            padding: 22,
+            borderWidth: 1,
+            borderColor: isSuccess ? '#a7f3d0' : '#e2e8e4',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 12 },
+            shadowOpacity: 0.18,
+            shadowRadius: 20,
+            elevation: 10,
+            opacity: opacityAnim,
+            transform: [{ scale: scaleAnim }],
+          }}
+        >
+          <TouchableOpacity
+            onPress={onClose}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={{
+              position: 'absolute',
+              top: 14,
+              right: 14,
+              padding: 4,
+            }}
+          >
+            <X size={18} color="#5a6b62" />
+          </TouchableOpacity>
+
+          <View
+            style={{
+              width: 84,
+              height: 84,
+              alignItems: 'center',
+              justifyContent: 'center',
+              alignSelf: 'center',
+              marginBottom: 14,
+            }}
+          >
+            {isSuccess && (
+              <Animated.View
+                style={{
+                  position: 'absolute',
+                  width: 72,
+                  height: 72,
+                  borderRadius: 36,
+                  borderWidth: 2,
+                  borderColor: '#10b981',
+                  backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                  transform: [{ scale: ringScaleAnim }],
+                  opacity: ringOpacityAnim,
+                }}
+              />
+            )}
+            <Animated.View
+// step 2/3
