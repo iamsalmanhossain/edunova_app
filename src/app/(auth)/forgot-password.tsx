@@ -123,4 +123,66 @@ export default function ForgotPasswordScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View
                 style={{
-// step 2/5
+                  width: 30,
+                  height: 30,
+                  borderRadius: 9,
+                  backgroundColor: '#0a4b32',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 7,
+                }}
+              >
+                <GraduationCap size={17} color="#ffffff" />
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f1f17' }}>
+                bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+              </Text>
+            </View>
+          </View>
+
+          {/* Main Centered Form */}
+          <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 20 }}>
+            <View
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: 16,
+                backgroundColor: '#f0f7f3',
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                alignItems: 'center',
+                justifyContent: 'center',
+                alignSelf: 'center',
+                marginBottom: 14,
+              }}
+            >
+              <KeyRound size={26} color="#0a4b32" />
+            </View>
+
+            <Text
+              style={{
+                fontSize: 23,
+                fontWeight: '900',
+                color: '#0f1f17',
+                textAlign: 'center',
+                letterSpacing: -0.4,
+              }}
+            >
+              Reset Account Password
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: '#5a6b62',
+                textAlign: 'center',
+                marginTop: 6,
+                lineHeight: 19,
+                paddingHorizontal: 8,
+                marginBottom: 24,
+              }}
+            >
+              Enter your verified institutional email address and we&apos;ll send a 6-digit
+              recovery PIN.
+            </Text>
+
+// step 3/5
