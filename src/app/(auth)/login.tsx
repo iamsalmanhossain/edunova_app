@@ -215,4 +215,112 @@ export default function LoginScreen() {
             <View
               style={{
                 backgroundColor: '#ffffff',
-// step 2/4
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: '#6ee7b7',
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#0a4b32', marginRight: 4 }}>
+                Claim Here
+              </Text>
+              <ArrowRight size={12} color="#c48b28" />
+            </View>
+          </TouchableOpacity>
+
+          {/* Email Field */}
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17', marginBottom: 6 }}>
+              Institutional Email Address *
+            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#ffffff',
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                paddingHorizontal: 12,
+                height: 48,
+              }}
+            >
+              <Mail size={17} color="#5a6b62" />
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                placeholder="e.g. user@kigpi.gov.bd"
+                placeholderTextColor="#94a3b8"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{
+                  flex: 1,
+                  marginLeft: 10,
+                  fontSize: 14,
+                  color: '#0f1f17',
+                }}
+              />
+            </View>
+          </View>
+
+          {/* Password Field */}
+          <View style={{ marginBottom: 22 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 6,
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
+                Password *
+              </Text>
+              <TouchableOpacity
+                onPress={() => router.push('/(auth)/forgot-password')}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0a4b32' }}>
+                  Forgot Password?
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#ffffff',
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                paddingHorizontal: 12,
+                height: 48,
+              }}
+            >
+              <Lock size={17} color="#5a6b62" />
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Enter your account password"
+                placeholderTextColor="#94a3b8"
+                secureTextEntry={!showPassword}
+                style={{
+                  flex: 1,
+                  marginLeft: 10,
+                  fontSize: 14,
+                  color: '#0f1f17',
+                }}
+              />
+              <TouchableOpacity
+                onPress={() => setShowPassword(!showPassword)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={{ padding: 4 }}
+              >
+                {showPassword ? (
+                  <EyeOff size={17} color="#5a6b62" />
+                ) : (
+// step 3/4
