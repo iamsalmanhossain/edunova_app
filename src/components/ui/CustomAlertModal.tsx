@@ -275,4 +275,141 @@ export function CustomAlertModal({
               />
             )}
             <Animated.View
-// step 2/3
+              style={{
+                width: 70,
+                height: 70,
+                borderRadius: 35,
+                backgroundColor: iconBg,
+                borderWidth: isSuccess ? 3.5 : 0,
+                borderColor: '#a7f3d0',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transform: [{ scale: circleScaleAnim }],
+              }}
+            >
+              {isSuccess ? (
+                <View
+                  style={{
+                    width: 30,
+                    height: 18,
+                    transform: [{ rotate: '-45deg' }, { translateY: -2 }, { translateX: 2 }],
+                    position: 'relative',
+                  }}
+                >
+                  {/* Short left-down stroke */}
+                  <Animated.View
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      top: 0,
+                      width: 4.5,
+                      height: tipHeightAnim,
+                      backgroundColor: '#0a4b32',
+                      borderRadius: 3,
+                    }}
+                  />
+                  {/* Long right-up stroke */}
+                  <Animated.View
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      bottom: 0,
+                      height: 4.5,
+                      width: longWidthAnim,
+                      backgroundColor: '#0a4b32',
+                      borderRadius: 3,
+                    }}
+                  />
+                </View>
+              ) : isError || isWarning ? (
+                <AlertCircle size={30} color={iconColor} />
+              ) : (
+                <Info size={30} color={iconColor} />
+              )}
+            </Animated.View>
+          </View>
+
+          <Text
+            style={{
+              fontSize: 18,
+              fontWeight: '900',
+              color: '#0f1f17',
+              textAlign: 'center',
+              marginBottom: 6,
+            }}
+          >
+            {title}
+          </Text>
+
+          <Text
+            style={{
+              fontSize: 13,
+              color: '#5a6b62',
+              textAlign: 'center',
+              lineHeight: 20,
+              marginBottom: 20,
+            }}
+          >
+            {message}
+          </Text>
+
+          {hideButton ? null : cancelText && onConfirm ? (
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                onPress={onClose}
+                activeOpacity={0.85}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#f4f6f5',
+                  borderRadius: 12,
+                  height: 46,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 1,
+                  borderColor: '#dce3df',
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f1f17' }}>
+                  {cancelText}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={onConfirm}
+                activeOpacity={0.85}
+                style={{
+                  flex: 1,
+                  backgroundColor: isError ? '#dc2626' : '#0a4b32',
+                  borderRadius: 12,
+                  height: 46,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
+                  {buttonText}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              onPress={onClose}
+              activeOpacity={0.85}
+              style={{
+                backgroundColor: '#0a4b32',
+                borderRadius: 12,
+                height: 46,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
+                {buttonText}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
