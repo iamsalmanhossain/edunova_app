@@ -63,4 +63,69 @@ export const useAuthStore = create<AuthState>((set, get) => {
       },
     ],
 
-// step 1/3
+    setUser: (user) => {
+      const resolvedShift: ShiftType =
+        user?.studentProfile?.shift || user?.teacherProfile?.shift || 'FIRST_SHIFT';
+      void secureStorage.setUser(user);
+      set({
+        user,
+        isAuthenticated: !!user,
+        activeShift: resolvedShift,
+      });
+    },
+
+    updateUser: (patch) => {
+      const current = get().user;
+      if (!current) return;
+      set({ user: { ...current, ...patch } });
+    },
+
+    setActiveShift: (shift) => {
+      set({ activeShift: shift });
+    },
+
+    setBiometricEnabled: async (enabled) => {
+      await secureStorage.setBiometricEnabled(enabled);
+      set({ biometricEnabled: enabled });
+    },
+
+    setCurrentInstitute: async (institute) => {
+      await secureStorage.setSelectedInstituteId(institute.id);
+      set({ currentInstitute: institute });
+    },
+
+    addInstitute: (institute) => {
+      const list = get().availableInstitutes;
+      if (!list.some((inst) => inst.id === institute.id)) {
+        set({ availableInstitutes: [...list, institute] });
+      }
+    },
+
+    initializeAuth: async () => {
+      set({ isLoading: true });
+      try {
+        let token = await secureStorage.getAccessToken();
+        const refreshToken = await secureStorage.getRefreshToken();
+        const cachedUser = await secureStorage.getUser<AuthUser>();
+        const isBio = await secureStorage.isBiometricEnabled();
+        const savedInstituteId = await secureStorage.getSelectedInstituteId();
+
+        const institutes = get().availableInstitutes;
+        const matched = institutes.find((i) => i.id === savedInstituteId) || DEFAULT_INSTITUTE;
+
+        // If access token is missing but refresh token exists, silently mint a new access token
+        if (!token && refreshToken) {
+          token = await refreshAccessToken();
+        }
+
+        if (token || refreshToken) {
+          // Hydrate cached user immediately so user stays logged in even on slow/offline start
+          if (cachedUser) {
+            const cachedShift: ShiftType =
+              cachedUser?.studentProfile?.shift || cachedUser?.teacherProfile?.shift || 'FIRST_SHIFT';
+            set({
+              user: cachedUser,
+              isAuthenticated: true,
+              activeShift: cachedShift,
+              biometricEnabled: isBio,
+// step 2/3
