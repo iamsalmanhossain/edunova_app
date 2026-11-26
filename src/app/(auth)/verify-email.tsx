@@ -65,4 +65,71 @@ export default function VerifyEmailScreen() {
   };
 
   const otpCode = digits.join('');
-// step 1/8
+  const isComplete = otpCode.length === OTP_LENGTH && digits.every((d) => /^\d$/.test(d));
+
+  const showPopup = (
+    title: string,
+    message: string,
+    variant: 'error' | 'success' = 'error',
+    autoCloseMs?: number,
+    onDone?: () => void
+  ) => {
+    setAlertState({ visible: true, title, message, variant, autoCloseMs, onDone });
+  };
+
+  const verifyOtpCode = async (code: string) => {
+    if (loading) return;
+    if (!email) {
+      showPopup('Missing Email', 'Email address is missing. Please register again.');
+      return;
+    }
+    if (code.length !== OTP_LENGTH || !/^\d{6}$/.test(code)) {
+      showPopup('Incomplete PIN', 'Please enter all 6 digits of your verification PIN.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (isResetMode) {
+        if (Platform.OS !== 'web') {
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        }
+        showPopup(
+          'PIN Verified!',
+          `Your identity (${email}) is verified. Please create a new password.`,
+          'success',
+          1200,
+          () =>
+            router.replace({
+              pathname: '/(auth)/reset-password',
+              params: { email, otp: code },
+            })
+        );
+        return;
+      }
+
+      const res = await authService.verifyEmailOtp({ email, otp: code });
+      if (Platform.OS !== 'web') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+      showPopup(
+        'Email Verified!',
+        res.message || `Your email (${email}) has been verified successfully.`,
+        'success',
+        1500,
+        () => router.replace('/(auth)/login')
+      );
+    } catch (err: unknown) {
+      if (Platform.OS !== 'web') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      }
+      const rawMsg = (err as { message?: string })?.message || '';
+      const lower = rawMsg.toLowerCase();
+      const friendlyMsg =
+        lower.includes('invalid') || lower.includes('expired') || lower.includes('otp') || lower.includes('pin')
+          ? 'The 6-digit verification PIN you entered is incorrect or has expired. Please check your email and try again.'
+          : rawMsg || formatAuthErrorMessage(err).message;
+
+      showPopup('Invalid Verification PIN', friendlyMsg, 'error', undefined, () => {
+        setDigits(Array(OTP_LENGTH).fill(''));
+// step 2/8
