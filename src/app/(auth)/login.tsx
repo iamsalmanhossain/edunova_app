@@ -106,4 +106,113 @@ export default function LoginScreen() {
       setUser(loggedUser);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-// step 1/4
+      showPopup(
+        'Sign In Successful',
+        `Welcome back, ${loggedUser.name}! Your digital campus portal is ready.`,
+        'success',
+        () => navigateByRole(loggedUser.role)
+      );
+    } catch (err: unknown) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      const formatted = formatAuthErrorMessage(err);
+      showPopup(formatted.title, formatted.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBiometricLogin = async () => {
+    const success = await biometricService.authenticate('Unlock bdEduNova Portal');
+    if (success) {
+      try {
+        const me = await authService.getMe();
+        if (me) {
+          setUser(me);
+          showPopup(
+            'Biometric Verified',
+            `Welcome back, ${me.name}!`,
+            'success',
+            () => navigateByRole(me.role)
+          );
+        }
+      } catch {
+        showPopup(
+          'Session Expired',
+          'Biometric verification succeeded, but your saved session has expired. Please sign in with your password.'
+        );
+      }
+    }
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'center',
+            paddingHorizontal: 16,
+            paddingVertical: 24,
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Welcome Back Header */}
+          <View style={{ alignItems: 'center', marginBottom: 20 }}>
+            <Text
+              style={{
+                fontSize: 26,
+                fontWeight: '900',
+                color: '#0f1f17',
+                letterSpacing: -0.5,
+              }}
+            >
+              Welcome Back
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: '#5a6b62',
+                marginTop: 6,
+                textAlign: 'center',
+                lineHeight: 19,
+                paddingHorizontal: 8,
+              }}
+            >
+              Sign in to your account to access student records, shift routines, marks, and
+              administrative portals.
+            </Text>
+          </View>
+
+          {/* Claim Account Notice Banner */}
+          <TouchableOpacity
+            onPress={() => router.push('/(auth)/claim-account')}
+            activeOpacity={0.85}
+            style={{
+              backgroundColor: '#ecfdf5',
+              borderWidth: 1,
+              borderColor: '#a7f3d0',
+              borderRadius: 14,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              marginBottom: 20,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
+              <Sparkles size={16} color="#c48b28" />
+              <Text
+                numberOfLines={1}
+                style={{ fontSize: 12, fontWeight: '600', color: '#064e3b', marginLeft: 7, flex: 1 }}
+              >
+                Teacher added your roll for attendance?
+              </Text>
+            </View>
+            <View
+              style={{
+                backgroundColor: '#ffffff',
+// step 2/4
