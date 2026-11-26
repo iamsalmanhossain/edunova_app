@@ -267,4 +267,71 @@ export default function VerifyEmailScreen() {
               }}
               style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}
             >
-// step 4/8
+              <ArrowLeft size={16} color="#5a6b62" />
+              <Text style={{ fontSize: 13, fontWeight: '600', color: '#5a6b62', marginLeft: 5 }}>
+                Back
+              </Text>
+            </TouchableOpacity>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 9,
+                  backgroundColor: '#0a4b32',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 7,
+                }}
+              >
+                <GraduationCap size={17} color="#ffffff" />
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f1f17' }}>
+                bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+              </Text>
+            </View>
+          </View>
+
+          {/* Main Centered Content */}
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <Text
+              style={{
+                fontSize: 23,
+                fontWeight: '900',
+                color: '#0f1f17',
+                textAlign: 'center',
+                letterSpacing: -0.4,
+              }}
+            >
+              {isResetMode ? 'Verify Recovery PIN' : 'Verify Institutional Email'}
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: '#5a6b62',
+                textAlign: 'center',
+                marginTop: 6,
+                lineHeight: 19,
+                paddingHorizontal: 8,
+              }}
+            >
+              {isResetMode
+                ? 'Please enter the 6-digit password recovery PIN sent to your email to reset your password.'
+                : 'Please enter the 6-digit confirmation security PIN sent to your email to activate portal access.'}
+            </Text>
+
+            {/* Dispatched Email Card */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#f0f7f3',
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                borderRadius: 14,
+                paddingHorizontal: 14,
+                paddingVertical: 12,
+                marginTop: 20,
+                marginBottom: 22,
+// step 5/8
