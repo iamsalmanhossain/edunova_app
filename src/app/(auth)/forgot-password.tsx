@@ -60,4 +60,67 @@ export default function ForgotPasswordScreen() {
       await authService.forgotPassword({ email: cleanEmail });
       if (Platform.OS !== 'web') {
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-// step 1/5
+      }
+      router.push({
+        pathname: '/(auth)/verify-email',
+        params: { email: cleanEmail, mode: 'reset-password' },
+      });
+    } catch (err: unknown) {
+      if (Platform.OS !== 'web') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      }
+      const formatted = formatAuthErrorMessage(err);
+      showPopup(
+        formatted.title === 'Sign In Failed' ? 'Request Failed' : formatted.title,
+        (err as { message?: string })?.message || formatted.message
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingTop: 10,
+          }}
+        >
+          {/* Top Bar */}
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/(auth)/login');
+                }
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}
+            >
+              <ArrowLeft size={16} color="#5a6b62" />
+              <Text style={{ fontSize: 13, fontWeight: '600', color: '#5a6b62', marginLeft: 5 }}>
+                Back
+              </Text>
+            </TouchableOpacity>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View
+                style={{
+// step 2/5
