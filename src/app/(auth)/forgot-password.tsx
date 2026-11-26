@@ -248,4 +248,65 @@ export default function ForgotPasswordScreen() {
                   <KeyRound size={16} color="#ffffff" style={{ marginRight: 8 }} />
                   <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff', marginRight: 6 }}>
                     Send Recovery PIN
-// step 4/5
+                  </Text>
+                  <ArrowRight size={16} color="#ffffff" />
+                </>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => router.replace('/(auth)/login')}
+              style={{ alignItems: 'center', marginTop: 20, paddingVertical: 6 }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#0a4b32' }}>
+                Return to Portal Sign In
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Bottom Legal Footer */}
+          <View
+            style={{
+              paddingVertical: 10,
+              marginTop: 12,
+              borderTopWidth: 1,
+              borderTopColor: '#f1f5f9',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11,
+                color: '#94a3b8',
+                textAlign: 'center',
+                lineHeight: 16,
+              }}
+            >
+              Authorized access only for verified students, faculty &amp; administrators.
+            </Text>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <CustomAlertModal
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        variant={alertState.variant}
+        hideButton={alertState.variant === 'success'}
+        autoCloseMs={alertState.autoCloseMs}
+        buttonText="OK, Got It"
+        onClose={() => {
+          const cb = alertState.onDone;
+          if (cb) {
+            cb();
+            setTimeout(() => {
+              setAlertState((prev) => ({ ...prev, visible: false, onDone: undefined }));
+            }, 150);
+          } else {
+            setAlertState((prev) => ({ ...prev, visible: false, onDone: undefined }));
+          }
+        }}
+      />
+    </SafeAreaView>
+  );
+}
