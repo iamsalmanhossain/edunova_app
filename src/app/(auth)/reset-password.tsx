@@ -139,4 +139,75 @@ export default function ResetPasswordScreen() {
         showPopup('Reset Failed', rawMsg || formatAuthErrorMessage(err).message);
       }
     } finally {
-// step 2/6
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingTop: 10,
+          }}
+        >
+          {/* Top Bar */}
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/(auth)/forgot-password');
+                }
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}
+            >
+              <ArrowLeft size={16} color="#5a6b62" />
+              <Text style={{ fontSize: 13, fontWeight: '600', color: '#5a6b62', marginLeft: 5 }}>
+                Back
+              </Text>
+            </TouchableOpacity>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 9,
+                  backgroundColor: '#0a4b32',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 7,
+                }}
+              >
+                <GraduationCap size={17} color="#ffffff" />
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f1f17' }}>
+                bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+              </Text>
+            </View>
+          </View>
+
+          {/* Main Centered Form */}
+          <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 16 }}>
+            <Text
+              style={{
+                fontSize: 23,
+                fontWeight: '900',
+// step 3/6
