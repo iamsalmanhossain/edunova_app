@@ -68,4 +68,75 @@ export default function ResetPasswordScreen() {
     onDone?: () => void
   ) => {
     setAlertState({ visible: true, title, message, variant, autoCloseMs, onDone });
-// step 1/6
+  };
+
+  const handleReset = async () => {
+    if (!email || !otp) {
+      showPopup(
+        'Session Missing',
+        'Verification details are missing. Please restart the password recovery process.',
+        'error',
+        undefined,
+        () => router.replace('/(auth)/forgot-password')
+      );
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      showPopup('Weak Password', 'Password must be at least 8 characters long.');
+      return;
+    }
+
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(newPassword)) {
+      showPopup(
+        'Password Requirements',
+        'Password must include uppercase, lowercase, a number, and a special character (e.g. @, #, !).'
+      );
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      showPopup('Password Mismatch', 'New password and confirm password do not match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await authService.resetPassword({
+        email,
+        otp,
+        newPassword,
+      });
+      if (Platform.OS !== 'web') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+      showPopup(
+        'Password Updated!',
+        res.message || `Password for ${email} has been updated successfully.`,
+        'success',
+        1500,
+        () => router.replace('/(auth)/login')
+      );
+    } catch (err: unknown) {
+      if (Platform.OS !== 'web') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      }
+      const rawMsg = (err as { message?: string })?.message || '';
+      const lower = rawMsg.toLowerCase();
+      if (lower.includes('otp') || lower.includes('expired') || lower.includes('invalid')) {
+        showPopup(
+          'Invalid or Expired PIN',
+          'Your recovery PIN is invalid or has expired. Please verify your PIN again.',
+          'error',
+          undefined,
+          () =>
+            router.replace({
+              pathname: '/(auth)/verify-email',
+              params: { email, mode: 'reset-password' },
+            })
+        );
+      } else {
+        showPopup('Reset Failed', rawMsg || formatAuthErrorMessage(err).message);
+      }
+    } finally {
+// step 2/6
