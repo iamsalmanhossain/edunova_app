@@ -210,4 +210,74 @@ export default function ResetPasswordScreen() {
               style={{
                 fontSize: 23,
                 fontWeight: '900',
-// step 3/6
+                color: '#0f1f17',
+                textAlign: 'center',
+                letterSpacing: -0.4,
+              }}
+            >
+              Create New Password
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: '#5a6b62',
+                textAlign: 'center',
+                marginTop: 6,
+                lineHeight: 19,
+                paddingHorizontal: 8,
+              }}
+            >
+              Your email has been verified. Set a strong new password for your account.
+            </Text>
+
+            {/* Verified Email Badge */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#ecfdf5',
+                borderWidth: 1,
+                borderColor: '#a7f3d0',
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                marginTop: 16,
+                marginBottom: 18,
+              }}
+            >
+              <CheckCircle2 size={17} color="#0a4b32" />
+              <Text
+                numberOfLines={1}
+                style={{ fontSize: 12, fontWeight: '700', color: '#064e3b', marginLeft: 8, flex: 1 }}
+              >
+                Verified: {email || 'user@kigpi.gov.bd'}
+              </Text>
+            </View>
+
+            {/* New Password */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 6,
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
+                New Password *
+              </Text>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: strengthInfo.color }}>
+                Strength: {strengthInfo.label}
+              </Text>
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                paddingHorizontal: 12,
+                height: 48,
+                marginBottom: 8,
+// step 4/6
