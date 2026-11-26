@@ -128,4 +128,67 @@ export const useAuthStore = create<AuthState>((set, get) => {
               isAuthenticated: true,
               activeShift: cachedShift,
               biometricEnabled: isBio,
-// step 2/3
+              currentInstitute: matched,
+              isLoading: false,
+            });
+          }
+
+          try {
+            const me = await authService.getMe();
+            if (me) {
+              await secureStorage.setUser(me);
+              const resolvedShift: ShiftType =
+                me?.studentProfile?.shift || me?.teacherProfile?.shift || 'FIRST_SHIFT';
+              set({
+                user: me,
+                isAuthenticated: true,
+                activeShift: resolvedShift,
+                biometricEnabled: isBio,
+                currentInstitute: matched,
+                isLoading: false,
+              });
+            }
+          } catch {
+            // Keep cached session if network is temporarily unavailable;
+            // if refresh token was rejected (401), onSessionExpired already cleared state
+            const stillHasToken = await secureStorage.getRefreshToken();
+            if (!stillHasToken && !cachedUser) {
+              set({
+                user: null,
+                isAuthenticated: false,
+                biometricEnabled: isBio,
+                currentInstitute: matched,
+                isLoading: false,
+              });
+            } else {
+              set({
+                biometricEnabled: isBio,
+                currentInstitute: matched,
+                isLoading: false,
+              });
+            }
+          }
+        } else {
+          set({
+            user: null,
+            isAuthenticated: false,
+            biometricEnabled: isBio,
+            currentInstitute: matched,
+            isLoading: false,
+          });
+        }
+      } catch (e) {
+        console.warn('Init auth failed:', e);
+        set({ isLoading: false });
+      }
+    },
+
+    logout: async () => {
+      await authService.logout();
+      set({
+        user: null,
+        isAuthenticated: false,
+      });
+    },
+  };
+});
