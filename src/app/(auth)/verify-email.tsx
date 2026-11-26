@@ -334,4 +334,71 @@ export default function VerifyEmailScreen() {
                 paddingVertical: 12,
                 marginTop: 20,
                 marginBottom: 22,
-// step 5/8
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
+                  backgroundColor: '#dcefe5',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 12,
+                }}
+              >
+                <Mail size={18} color="#0a4b32" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 11, color: '#5a6b62' }}>
+                  Verification PIN dispatched to:
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{ fontSize: 13, fontWeight: '800', color: '#0f1f17', marginTop: 2 }}
+                >
+                  {email}
+                </Text>
+              </View>
+            </View>
+
+            {/* Label + Valid Timer */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f1f17' }}>
+                Enter 6-Digit Security PIN
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <ShieldCheck size={13} color="#c48b28" />
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#c48b28', marginLeft: 4 }}>
+                  Valid for 2 minutes
+                </Text>
+              </View>
+            </View>
+
+            {/* 6 OTP Boxes */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: boxGap,
+                marginBottom: 14,
+              }}
+            >
+              {digits.map((digit, index) => (
+                <TextInput
+                  key={index}
+                  ref={(el) => {
+                    inputRefs.current[index] = el;
+                  }}
+                  value={digit}
+                  onChangeText={(text) => handleDigitChange(text, index)}
+                  onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, index)}
+// step 6/8
