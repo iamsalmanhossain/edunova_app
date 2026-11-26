@@ -60,4 +60,64 @@ export const secureStorage = {
 
   async setAccessToken(token: string): Promise<void> {
     return this.setItem(STORAGE_KEYS.TOKEN, token);
-// step 1/2
+  },
+
+  async getRefreshToken(): Promise<string | null> {
+    return this.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+  },
+
+  async setRefreshToken(token: string): Promise<void> {
+    return this.setItem(STORAGE_KEYS.REFRESH_TOKEN, token);
+  },
+
+  async getUserRole(): Promise<string | null> {
+    return this.getItem(STORAGE_KEYS.USER_ROLE);
+  },
+
+  async setUserRole(role: string): Promise<void> {
+    return this.setItem(STORAGE_KEYS.USER_ROLE, role);
+  },
+
+  async isBiometricEnabled(): Promise<boolean> {
+    const val = await this.getItem(STORAGE_KEYS.BIOMETRIC_ENABLED);
+    return val === 'true';
+  },
+
+  async setBiometricEnabled(enabled: boolean): Promise<void> {
+    return this.setItem(STORAGE_KEYS.BIOMETRIC_ENABLED, enabled ? 'true' : 'false');
+  },
+
+  async getSelectedInstituteId(): Promise<string | null> {
+    return this.getItem(STORAGE_KEYS.SELECTED_INSTITUTE_ID);
+  },
+
+  async setSelectedInstituteId(id: string): Promise<void> {
+    return this.setItem(STORAGE_KEYS.SELECTED_INSTITUTE_ID, id);
+  },
+
+  async getUser<T = unknown>(): Promise<T | null> {
+    const raw = await this.getItem(STORAGE_KEYS.USER);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return null;
+    }
+  },
+
+  async setUser(user: unknown): Promise<void> {
+    if (!user) {
+      return this.deleteItem(STORAGE_KEYS.USER);
+    }
+    return this.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+  },
+
+  async clearAllTokens(): Promise<void> {
+    await Promise.all([
+      this.deleteItem(STORAGE_KEYS.TOKEN),
+      this.deleteItem(STORAGE_KEYS.REFRESH_TOKEN),
+      this.deleteItem(STORAGE_KEYS.USER_ROLE),
+      this.deleteItem(STORAGE_KEYS.USER),
+    ]);
+  },
+};
