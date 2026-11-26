@@ -1022,4 +1022,259 @@ export default function RegisterScreen() {
                     style={{ fontSize: 12, fontWeight: '700', color: '#0f1f17', marginLeft: 6 }}
                   >
                     {name.trim()} • {role}
-// step 4/5
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#0a4b32' }}>{shift}</Text>
+              </View>
+
+              {/* Step 3 Buttons */}
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => setStep(2)}
+                  style={{
+                    flex: 0.85,
+                    borderRadius: 12,
+                    height: 48,
+                    borderWidth: 1,
+                    borderColor: '#dce3df',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ArrowLeft size={15} color="#0f1f17" />
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f1f17', marginLeft: 5 }}>
+                    Back
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handleSubmit}
+                  disabled={loading}
+                  style={{
+                    flex: 1.7,
+                    backgroundColor: '#0a4b32',
+                    borderRadius: 12,
+                    height: 48,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#ffffff" />
+                  ) : (
+                    <>
+                      <UserPlus size={16} color="#ffffff" style={{ marginRight: 7 }} />
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
+                        Complete Registration
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+            {/* Footer Sign In */}
+            <View style={{ alignItems: 'center', marginTop: 14 }}>
+              <Text style={{ fontSize: 13, color: '#5a6b62' }}>
+                Already have an active account?{' '}
+                <Text
+                  onPress={() => router.replace('/(auth)/login')}
+                  style={{ fontWeight: '800', color: '#0a4b32' }}
+                >
+                  Sign In to Portal
+                </Text>
+              </Text>
+            </View>
+          </View>
+
+          {/* Bottom Legal Footer (at bottom normally, scrolls with page when keyboard opens) */}
+          <View
+            style={{
+              paddingVertical: 12,
+              marginTop: 16,
+              borderTopWidth: 1,
+              borderTopColor: '#f1f5f9',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11,
+                color: '#94a3b8',
+                textAlign: 'center',
+                lineHeight: 16,
+              }}
+            >
+              Authorized access only for verified students, faculty &amp; administrators of
+              Kishoreganj Government Polytechnic Institute (KIGPI).
+            </Text>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {/* Dropdown Picker Modal */}
+      <Modal
+        visible={pickerModal !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPickerModal(null)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setPickerModal(null)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 31, 23, 0.5)',
+            justifyContent: 'center',
+            paddingHorizontal: 20,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: 18,
+              padding: 16,
+              maxHeight: '70%',
+            }}
+          >
+            <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f1f17', marginBottom: 12 }}>
+              {pickerModal === 'gender'
+                ? 'Select Gender'
+                : pickerModal === 'institute'
+                ? 'Select Academic Institute'
+                : pickerModal === 'department'
+                ? 'Select Department / Program'
+                : 'Select Semester'}
+            </Text>
+            <ScrollView>
+              {pickerModal === 'gender' &&
+                GENDERS.map((g) => (
+                  <TouchableOpacity
+                    key={g.value}
+                    onPress={() => {
+                      setGender(g.value);
+                      setPickerModal(null);
+                    }}
+                    style={{
+                      paddingVertical: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: '#f1f5f9',
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: '#0f1f17' }}>
+                      {g.label}
+                    </Text>
+                    {gender === g.value && <Check size={16} color="#0a4b32" />}
+                  </TouchableOpacity>
+                ))}
+
+              {pickerModal === 'institute' &&
+                institutesList.map((inst) => (
+                  <TouchableOpacity
+                    key={inst.id}
+                    onPress={() => {
+                      setInstituteId(inst.id);
+                      setDepartmentId('');
+                      setPickerModal(null);
+                    }}
+                    style={{
+                      paddingVertical: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: '#f1f5f9',
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f1f17' }}>
+                        {inst.name}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: '#5a6b62' }}>Code: {inst.code}</Text>
+                    </View>
+                    {instituteId === inst.id && <Check size={16} color="#0a4b32" />}
+                  </TouchableOpacity>
+                ))}
+
+              {pickerModal === 'department' &&
+                departmentsList.map((dept) => (
+                  <TouchableOpacity
+                    key={dept.id}
+                    onPress={() => {
+                      setDepartmentId(dept.id);
+                      setPickerModal(null);
+                    }}
+                    style={{
+                      paddingVertical: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: '#f1f5f9',
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f1f17' }}>
+                        {dept.name}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: '#5a6b62' }}>{dept.code}</Text>
+                    </View>
+                    {departmentId === dept.id && <Check size={16} color="#0a4b32" />}
+                  </TouchableOpacity>
+                ))}
+
+              {pickerModal === 'semester' &&
+                SEMESTERS.map((sem) => (
+                  <TouchableOpacity
+                    key={sem.value}
+                    onPress={() => {
+                      setSemester(sem.value);
+                      setPickerModal(null);
+                    }}
+                    style={{
+                      paddingVertical: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: '#f1f5f9',
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: '#0f1f17' }}>
+                      {sem.label}
+                    </Text>
+                    {semester === sem.value && <Check size={16} color="#0a4b32" />}
+                  </TouchableOpacity>
+                ))}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Custom Alert Popup */}
+      <CustomAlertModal
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        variant={alertState.variant}
+        hideButton={alertState.variant === 'success'}
+        autoCloseMs={alertState.variant === 'success' ? 1500 : undefined}
+        buttonText="OK, Got It"
+        onClose={() => {
+          const cb = alertState.onDone;
+          if (cb) {
+            cb();
+            setTimeout(() => {
+              setAlertState((prev) => ({ ...prev, visible: false, onDone: undefined }));
+            }, 150);
+          } else {
+            setAlertState((prev) => ({ ...prev, visible: false, onDone: undefined }));
+          }
+        }}
+      />
+    </SafeAreaView>
+  );
+}
