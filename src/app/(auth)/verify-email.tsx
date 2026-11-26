@@ -401,4 +401,71 @@ export default function VerifyEmailScreen() {
                   value={digit}
                   onChangeText={(text) => handleDigitChange(text, index)}
                   onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, index)}
-// step 6/8
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  textAlign="center"
+                  selectTextOnFocus
+                  style={{
+                    width: otpBoxWidth,
+                    minWidth: 0,
+                    height: 52,
+                    borderRadius: 12,
+                    borderWidth: digit ? 1.5 : 1,
+                    borderColor: digit ? '#0a4b32' : '#dce3df',
+                    backgroundColor: digit ? '#f0f7f3' : '#ffffff',
+                    fontSize: 20,
+                    fontWeight: '900',
+                    color: '#0f1f17',
+                    textAlign: 'center',
+                    paddingHorizontal: 0,
+                  }}
+                />
+              ))}
+            </View>
+
+            {/* Resend Code Row */}
+            <View style={{ alignItems: 'flex-end', marginBottom: 18 }}>
+              <TouchableOpacity
+                onPress={handleResendOtp}
+                disabled={secondsLeft > 0 || resending}
+                style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}
+              >
+                <RotateCcw
+                  size={13}
+                  color={secondsLeft > 0 ? '#94a3b8' : '#0a4b32'}
+                  style={{ marginRight: 5 }}
+                />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: secondsLeft > 0 ? '600' : '800',
+                    color: secondsLeft > 0 ? '#5a6b62' : '#0a4b32',
+                  }}
+                >
+                  {resending
+                    ? 'Sending...'
+                    : secondsLeft > 0
+                    ? `Resend code in ${formatTimer(secondsLeft)}`
+                    : 'Resend Verification Code'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Confirm Button */}
+            <TouchableOpacity
+              onPress={handleVerify}
+              disabled={!isComplete || loading}
+              activeOpacity={0.85}
+              style={{
+                backgroundColor: isComplete ? '#0a4b32' : '#85a697',
+                borderRadius: 12,
+                height: 50,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+// step 7/8
