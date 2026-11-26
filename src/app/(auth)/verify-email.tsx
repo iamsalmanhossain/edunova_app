@@ -199,4 +199,72 @@ export default function VerifyEmailScreen() {
   const handleKeyPress = (key: string, index: number) => {
     if (key === 'Backspace' && !digits[index] && index > 0) {
       const next = [...digits];
-// step 3/8
+      next[index - 1] = '';
+      setDigits(next);
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleVerify = () => verifyOtpCode(otpCode);
+
+  const handleResendOtp = async () => {
+    if (secondsLeft > 0 || resending || !email) return;
+    setResending(true);
+    try {
+      const res = isResetMode
+        ? await authService.forgotPassword({ email })
+        : await authService.resendEmailOtp({ email });
+      setSecondsLeft(RESEND_SECONDS);
+      setDigits(Array(OTP_LENGTH).fill(''));
+      inputRefs.current[0]?.focus();
+      showPopup(
+        'OTP Resent',
+        res.message || `A new 6-digit confirmation PIN has been sent to ${email}.`,
+        'success',
+        1500
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to resend verification code.';
+      showPopup('Resend Failed', msg, 'error');
+    } finally {
+      setResending(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal: 16,
+            paddingTop: 10,
+            paddingBottom: 16,
+            justifyContent: 'space-between',
+          }}
+        >
+          {/* Top Bar */}
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace(isResetMode ? '/(auth)/forgot-password' : '/(auth)/register');
+                }
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}
+            >
+// step 4/8
