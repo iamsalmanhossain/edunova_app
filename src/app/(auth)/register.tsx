@@ -510,4 +510,260 @@ export default function RegisterScreen() {
                   placeholderTextColor="#94a3b8"
                   style={{ flex: 1, marginLeft: 8, fontSize: 13, color: '#0f1f17' }}
                 />
-// step 2/5
+              </View>
+
+              {/* Email Address */}
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#0f1f17', marginBottom: 4 }}>
+                Email Address *
+              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  borderRadius: 11,
+                  borderWidth: 1,
+                  borderColor: '#dce3df',
+                  paddingHorizontal: 11,
+                  height: 42,
+                  marginBottom: 10,
+                }}
+              >
+                <Mail size={15} color="#5a6b62" />
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="e.g. user@kigpi.gov.bd"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  style={{ flex: 1, marginLeft: 8, fontSize: 13, color: '#0f1f17' }}
+                />
+              </View>
+
+              {/* Password */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 4,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0f1f17' }}>
+                  Password *
+                </Text>
+                <Text style={{ fontSize: 10.5, color: '#5a6b62' }}>Min 8 chars</Text>
+              </View>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  borderRadius: 11,
+                  borderWidth: 1,
+                  borderColor: '#dce3df',
+                  paddingHorizontal: 11,
+                  height: 42,
+                  marginBottom: 10,
+                }}
+              >
+                <Lock size={15} color="#5a6b62" />
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="••••••••••••"
+                  placeholderTextColor="#94a3b8"
+                  secureTextEntry={!showPassword}
+                  style={{ flex: 1, marginLeft: 8, fontSize: 13, color: '#0f1f17' }}
+                />
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={{ padding: 4 }}>
+                  {showPassword ? (
+                    <EyeOff size={15} color="#5a6b62" />
+                  ) : (
+                    <Eye size={15} color="#5a6b62" />
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Phone & Gender */}
+              <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+                <View style={{ flex: 1.2 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#0f1f17', marginBottom: 4 }}>
+                    Phone
+                  </Text>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      borderRadius: 11,
+                      borderWidth: 1,
+                      borderColor: '#dce3df',
+                      paddingHorizontal: 10,
+                      height: 42,
+                    }}
+                  >
+                    <Phone size={14} color="#5a6b62" />
+                    <TextInput
+                      value={phone}
+                      onChangeText={setPhone}
+                      placeholder="+88017..."
+                      placeholderTextColor="#94a3b8"
+                      keyboardType="phone-pad"
+                      style={{ flex: 1, marginLeft: 6, fontSize: 12.5, color: '#0f1f17' }}
+                    />
+                  </View>
+                </View>
+
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#0f1f17', marginBottom: 4 }}>
+                    Gender
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setPickerModal('gender')}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      borderRadius: 11,
+                      borderWidth: 1,
+                      borderColor: '#dce3df',
+                      paddingHorizontal: 11,
+                      height: 42,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12.5, color: '#0f1f17', fontWeight: '600' }}>
+                      {GENDERS.find((g) => g.value === gender)?.label}
+                    </Text>
+                    <ChevronDown size={14} color="#5a6b62" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                onPress={handleNextFromStep1}
+                activeOpacity={0.85}
+                style={{
+                  backgroundColor: '#0a4b32',
+                  borderRadius: 11,
+                  height: 44,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff', marginRight: 8 }}>
+                  Continue to Campus Details
+                </Text>
+                <ArrowRight size={16} color="#ffffff" />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* ================= STEP 2 ================= */}
+          {step === 2 && (
+            <View>
+              {/* Academic Institute */}
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17', marginBottom: 6 }}>
+                Academic Institute *
+              </Text>
+              <TouchableOpacity
+                onPress={() => setPickerModal('institute')}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: '#dce3df',
+                  paddingHorizontal: 12,
+                  height: 48,
+                  marginBottom: 14,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 }}>
+                  <Building2 size={16} color="#5a6b62" />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      marginLeft: 9,
+                      fontSize: 13,
+                      color: selectedInstitute ? '#0f1f17' : '#94a3b8',
+                      fontWeight: selectedInstitute ? '600' : '400',
+                    }}
+                  >
+                    {selectedInstitute
+                      ? selectedInstitute.name
+                      : '-- Select an Academic Institute * --'}
+                  </Text>
+                </View>
+                <ChevronDown size={16} color="#5a6b62" />
+              </TouchableOpacity>
+
+              {/* Department / Program */}
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17', marginBottom: 6 }}>
+                Department / Program *
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!instituteId) {
+                    showPopup('Select Institute First', 'Please select an academic institute above.');
+                    return;
+                  }
+                  setPickerModal('department');
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: '#dce3df',
+                  backgroundColor: !instituteId ? '#f8fafc' : '#ffffff',
+                  paddingHorizontal: 12,
+                  height: 48,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 }}>
+                  <GraduationCap size={16} color="#5a6b62" />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      marginLeft: 9,
+                      fontSize: 13,
+                      color: selectedDepartment ? '#0f1f17' : '#94a3b8',
+                      fontWeight: selectedDepartment ? '600' : '400',
+                    }}
+                  >
+                    {loadingDepts
+                      ? 'Loading departments...'
+                      : selectedDepartment
+                      ? `${selectedDepartment.name} (${selectedDepartment.code})`
+                      : instituteId
+                      ? '-- Select Department / Program --'
+                      : '-- Please select an institute first --'}
+                  </Text>
+                </View>
+                <ChevronDown size={16} color="#5a6b62" />
+              </TouchableOpacity>
+              <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 5, marginBottom: 16 }}>
+                Select an academic institute above to load its offered departments.
+              </Text>
+
+              {/* Academic Shift */}
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17', marginBottom: 8 }}>
+                Academic Shift *
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 10, marginBottom: 22 }}>
+                <TouchableOpacity
+                  onPress={() => setShift('FIRST_SHIFT')}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    padding: 12,
+                    borderRadius: 14,
+                    borderWidth: shift === 'FIRST_SHIFT' ? 1.5 : 1,
+                    borderColor: shift === 'FIRST_SHIFT' ? '#0a4b32' : '#dce3df',
+                    backgroundColor: shift === 'FIRST_SHIFT' ? '#f0f7f3' : '#ffffff',
+                  }}
+                >
+// step 3/5
