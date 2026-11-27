@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, ActivityIndicator, Animated, Easing, Platform } from 'react-native';
-import { Colors } from '../../constants/brand';
+import { Colors } from '@/constants/brand';
 
 interface SkeletonProps {
   height?: number;
@@ -512,6 +512,100 @@ export const TeacherAttendanceSkeleton: React.FC = () => {
             <Skeleton width={92} height={34} borderRadius={10} />
           </View>
           <Skeleton width="100%" height={36} borderRadius={10} />
+        </View>
+      ))}
+    </View>
+  );
+};
+
+export const TeacherDiarySkeleton: React.FC = () => {
+  return (
+    <View style={{ gap: 14 }}>
+      <View
+        style={{
+          backgroundColor: '#e8f0ec',
+          borderRadius: 22,
+          padding: 18,
+          gap: 12,
+        }}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Skeleton width={150} height={18} borderRadius={6} />
+          <Skeleton width={96} height={34} borderRadius={10} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Skeleton style={{ flex: 1 }} height={48} borderRadius={12} />
+          <Skeleton style={{ flex: 1 }} height={48} borderRadius={12} />
+          <Skeleton style={{ flex: 1 }} height={48} borderRadius={12} />
+        </View>
+      </View>
+
+      {[0, 1, 2].map((i) => (
+        <View
+          key={i}
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: 18,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
+            gap: 10,
+          }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Skeleton width={130} height={22} borderRadius={8} />
+            <Skeleton width={76} height={14} borderRadius={6} />
+          </View>
+          <Skeleton width="68%" height={17} borderRadius={6} />
+          <Skeleton width="95%" height={13} borderRadius={6} />
+          <Skeleton width="75%" height={13} borderRadius={6} />
+        </View>
+      ))}
+    </View>
+  );
+};
+
+export const TeacherResultsSkeleton: React.FC = () => {
+  return (
+    <View style={{ gap: 14 }}>
+      <View
+        style={{
+          backgroundColor: '#e8f0ec',
+          borderRadius: 22,
+          padding: 18,
+          gap: 12,
+        }}
+      >
+        <Skeleton width={160} height={18} borderRadius={8} />
+        <Skeleton width="78%" height={12} borderRadius={6} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Skeleton style={{ flex: 1 }} height={50} borderRadius={12} />
+          <Skeleton style={{ flex: 1 }} height={50} borderRadius={12} />
+          <Skeleton style={{ flex: 1 }} height={50} borderRadius={12} />
+        </View>
+      </View>
+
+      {[0, 1, 2].map((i) => (
+        <View
+          key={i}
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: 18,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
+            gap: 10,
+          }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Skeleton width={150} height={18} borderRadius={8} />
+            <Skeleton width={76} height={22} borderRadius={8} />
+          </View>
+          <Skeleton width="65%" height={14} borderRadius={6} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Skeleton style={{ flex: 1 }} height={38} borderRadius={10} />
+            <Skeleton style={{ flex: 1 }} height={38} borderRadius={10} />
+          </View>
         </View>
       ))}
     </View>
