@@ -2,8 +2,8 @@ import { Stack } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { useAuthStore } from '../store/authStore';
-import { setSessionExpiredCallback } from '../services/apiClient';
+import { useAuthStore } from '@/store/authStore';
+import { setSessionExpiredCallback } from '@/services/apiClient';
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 
