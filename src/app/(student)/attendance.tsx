@@ -76,69 +76,135 @@ export default function StudentAttendance() {
   const {
     data: historyData,
     isLoading: loadingHistory,
+    isError: isHistoryError,
+    error: historyError,
     refetch: refetchHistory,
     isRefetching: refetchingHistory,
   } = useQuery({
-    queryKey: ['student-attendance-history'],
-    queryFn: () => studentApi.getAttendanceHistory({ limit: 30 }),
+    queryKey: ['student-attendance-history', subjectFilter, typeFilter, page],
+    queryFn: () =>
+      studentApi.getAttendanceHistory({
+        subjectId: subjectFilter,
+        type: typeFilter,
+        page,
+        limit: HISTORY_PAGE_SIZE,
+      }),
     enabled: activeTab === 'history',
   });
 
   const subjects = stats?.subjects || [];
-  const overallPercentage =
+  const overallPercentage = Number(
     stats?.summary?.overallPercentage ??
-    stats?.summary?.attendancePercentage ??
-    stats?.overallPercentage ??
-    0;
+      stats?.summary?.attendancePercentage ??
+      stats?.overallPercentage ??
+      0
+  );
   const totalClasses = stats?.summary?.totalClassesHeld ?? 0;
   const attendedClasses = stats?.summary?.totalPresent ?? 0;
-  const isEligible = Number(overallPercentage) >= 75;
+  const absentClasses = stats?.summary?.totalAbsent ?? Math.max(0, totalClasses - attendedClasses);
+  const hasClasses = totalClasses > 0;
+  const isEligible = !hasClasses || overallPercentage >= 75;
+
+  const studentInfo = stats?.student;
+  const semesterBadge = studentInfo?.semester
+    ? `${getOrdinal(studentInfo.semester)} Sem • ${
+        studentInfo.shift === 'SECOND_SHIFT' ? 'Shift 2' : 'Shift 1'
+      }`
+    : undefined;
 
   const historyRecords = historyData?.data || [];
+  const meta = historyData?.meta;
+  const totalHistoryCount = meta?.total ?? historyRecords.length;
+  const totalPages = Math.max(1, meta?.totalPages ?? 1);
+
+  const handleSelectSubjectLogs = (subjectId: string) => {
+    setSubjectFilter(subjectId);
+    setPage(1);
+    setActiveTab('history');
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#fcfdfc' }}>
+    <SafeAreaView edges={[]} style={{ flex: 1, backgroundColor: '#fcfdfc' }}>
       <ScrollView
-        contentContainerStyle={{ padding: 18, paddingBottom: 32 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          width: '97%',
+          maxWidth: 720,
+          alignSelf: 'center',
+          paddingTop: 12,
+          paddingBottom: 105,
+        }}
         refreshControl={
           <RefreshControl
             refreshing={refetchingStats || refetchingHistory}
             onRefresh={() => {
-              if (activeTab === 'stats') refetchStats();
-              else refetchHistory();
+              refetchStats();
+              if (activeTab === 'history') refetchHistory();
             }}
             tintColor="#0a4b32"
           />
         }
       >
-        <View style={{ marginBottom: 14 }}>
-          <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17' }}>
-            Attendance Records
-          </Text>
-          <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2 }}>
-            Official institutional presence logs and BTEB examination eligibility standing
-          </Text>
+        {/* Header */}
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            marginBottom: 14,
+            gap: 10,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17' }}>
+              Attendance Records
+            </Text>
+            <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2, lineHeight: 17 }}>
+              Subject standing, BTEB 75% eligibility & class check-in logs
+            </Text>
+          </View>
+
+          {semesterBadge && (
+            <View
+              style={{
+                backgroundColor: '#ecfdf5',
+                borderWidth: 1,
+                borderColor: '#cce5d8',
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 999,
+                marginTop: 2,
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#0a4b32' }}>
+                {semesterBadge}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Tab Switcher */}
         <View
           style={{
             flexDirection: 'row',
-            backgroundColor: '#f0f7f3',
-            borderRadius: 12,
+            backgroundColor: '#eef5f1',
+            borderRadius: 14,
             padding: 4,
             marginBottom: 16,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
           }}
         >
           <TouchableOpacity
             onPress={() => setActiveTab('stats')}
+            activeOpacity={0.85}
             style={{
               flex: 1,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              paddingVertical: 9,
-              borderRadius: 8,
+              paddingVertical: 10,
+              borderRadius: 10,
               backgroundColor: activeTab === 'stats' ? '#ffffff' : 'transparent',
               borderWidth: activeTab === 'stats' ? 1 : 0,
               borderColor: '#dce3df',
