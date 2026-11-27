@@ -187,226 +187,1077 @@ export default function StudentResults() {
           />
         }
       >
+        {/* Header */}
         <View style={{ marginBottom: 14 }}>
           <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17' }}>
             Academic Transcripts
           </Text>
-          <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2 }}>
-            Published examination scores, grade points, and official mark sheets
+          <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2, lineHeight: 17 }}>
+            Published examination scores, GPA standing & official mark sheets
           </Text>
         </View>
 
-        {/* Stats Summary Card */}
-        {stats && (
-          <View
-            style={{
-              backgroundColor: '#0a4b32',
-              borderRadius: 18,
-              padding: 16,
-              marginBottom: 16,
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <View>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#a7f3d0' }}>
-                TERM GPA STANDING
-              </Text>
-              <Text style={{ fontSize: 28, fontWeight: '900', color: '#ffffff', marginTop: 2 }}>
-                {stats.gpa.toFixed(2)}{' '}
-                <Text style={{ fontSize: 13, fontWeight: '600', color: '#cbd5e1' }}>/ 4.00</Text>
-              </Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={{ fontSize: 12, fontWeight: '800', color: '#c48b28' }}>
-                {stats.passedCount} Passed • {stats.failedCount} Failed
-              </Text>
-              <Text style={{ fontSize: 11, color: '#d1fae5', marginTop: 2 }}>
-                {stats.totalSubjects} Published Subjects
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Semester Filter Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
-          {[undefined, 1, 2, 3, 4, 5, 6, 7, 8].map((sem, idx) => {
-            const isSel = sem === selectedSemester;
-            return (
-              <TouchableOpacity
-                key={idx}
-                onPress={() => setSelectedSemester(sem)}
+        {isLoading ? (
+          <StudentResultsSkeleton />
+        ) : (
+          <>
+            {isError && (
+              <View
                 style={{
-                  paddingHorizontal: 14,
-                  paddingVertical: 7,
-                  borderRadius: 18,
-                  backgroundColor: isSel ? '#0a4b32' : '#ffffff',
+                  backgroundColor: '#fef2f2',
+                  borderRadius: 14,
+                  padding: 14,
+                  marginBottom: 14,
                   borderWidth: 1,
-                  borderColor: isSel ? '#0a4b32' : '#e2e8e4',
-                  marginRight: 6,
+                  borderColor: '#fecaca',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
                 }}
               >
-                <Text
+                <AlertCircle size={18} color="#dc2626" />
+                <Text style={{ fontSize: 12, color: '#991b1b', flex: 1 }}>
+                  {error instanceof Error ? error.message : 'Unable to load results.'}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => refetch()}
                   style={{
-                    fontSize: 12,
-                    fontWeight: '700',
-                    color: isSel ? '#ffffff' : '#5a6b62',
+                    backgroundColor: '#fee2e2',
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 8,
                   }}
                 >
-                  {sem ? `Semester ${sem}` : 'All Semesters'}
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#991b1b' }}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Hero GPA Summary Card */}
+            <View
+              style={{
+                backgroundColor: '#0a4b32',
+                borderRadius: 22,
+                padding: 18,
+                marginBottom: 16,
+                shadowColor: '#0a4b32',
+                shadowOffset: { width: 0, height: 6 },
+                shadowOpacity: 0.16,
+                shadowRadius: 12,
+                elevation: 4,
+              }}
+            >
+              <View>
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: '800',
+                    color: '#a7f3d0',
+                    letterSpacing: 0.8,
+                  }}
+                >
+                  {selectedSemester
+                    ? `SEMESTER ${selectedSemester} GPA STANDING`
+                    : 'OVERALL GPA STANDING'}
                 </Text>
+                <Text
+                  style={{
+                    fontSize: 34,
+                    fontWeight: '900',
+                    color: '#ffffff',
+                    marginTop: 4,
+                  }}
+                >
+                  {gpa.toFixed(2)}{' '}
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#a7f3d0' }}>
+                    / 4.00
+                  </Text>
+                </Text>
+                <Text style={{ fontSize: 12, color: '#d1fae5', marginTop: 2 }}>
+                  {totalSubjects > 0
+                    ? `Based on ${totalSubjects} published ${totalSubjects === 1 ? 'evaluation' : 'evaluations'}`
+                    : 'Awaiting published examination marks'}
+                </Text>
+              </View>
+
+              {/* 3 Mini Summary Tiles */}
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+                <View
+                  style={{
+                    flex: 1,
+                    backgroundColor: 'rgba(255,255,255,0.1)',
+                    borderRadius: 12,
+                    paddingVertical: 9,
+                    paddingHorizontal: 10,
+                  }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#a7f3d0' }}>
+                    Published
+                  </Text>
+                  <Text style={{ fontSize: 17, fontWeight: '900', color: '#ffffff', marginTop: 2 }}>
+                    {totalSubjects}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    flex: 1,
+                    backgroundColor: 'rgba(16,185,129,0.16)',
+                    borderRadius: 12,
+                    paddingVertical: 9,
+                    paddingHorizontal: 10,
+                  }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#6ee7b7' }}>
+                    Passed
+                  </Text>
+                  <Text style={{ fontSize: 17, fontWeight: '900', color: '#ffffff', marginTop: 2 }}>
+                    {passedCount}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    flex: 1,
+                    backgroundColor: 'rgba(244,63,94,0.18)',
+                    borderRadius: 12,
+                    paddingVertical: 9,
+                    paddingHorizontal: 10,
+                  }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#fda4af' }}>
+                    Failed
+                  </Text>
+                  <Text style={{ fontSize: 17, fontWeight: '900', color: '#ffffff', marginTop: 2 }}>
+                    {failedCount}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Dropdown Filters + Search Bar */}
+            <View style={{ gap: 10, marginBottom: 16 }}>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => setSemesterModalOpen(true)}
+                  activeOpacity={0.85}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: '#ffffff',
+                    borderWidth: 1,
+                    borderColor: selectedSemester ? '#0a4b32' : '#dce3df',
+                    borderRadius: 12,
+                    paddingHorizontal: 12,
+                    paddingVertical: 11,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+                    <Filter size={14} color="#0a4b32" />
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: selectedSemester ? '#0a4b32' : '#0f1f17',
+                        flex: 1,
+                      }}
+                    >
+                      {selectedSemester ? `Semester ${selectedSemester}` : 'All Semesters'}
+                    </Text>
+                  </View>
+                  <ChevronDown size={15} color="#5a6b62" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => setExamTypeModalOpen(true)}
+                  activeOpacity={0.85}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: '#ffffff',
+                    borderWidth: 1,
+                    borderColor: selectedExamType !== 'ALL' ? '#0a4b32' : '#dce3df',
+                    borderRadius: 12,
+                    paddingHorizontal: 12,
+                    paddingVertical: 11,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+                    <BookOpen size={14} color="#0a4b32" />
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: selectedExamType !== 'ALL' ? '#0a4b32' : '#0f1f17',
+                        flex: 1,
+                      }}
+                    >
+                      {EXAM_TYPE_OPTIONS.find((o) => o.value === selectedExamType)?.label ||
+                        'All Exam Types'}
+                    </Text>
+                  </View>
+                  <ChevronDown size={15} color="#5a6b62" />
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setSubjectModalOpen(true)}
+                activeOpacity={0.85}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: '#ffffff',
+                  borderWidth: 1,
+                  borderColor: selectedSubjectId ? '#0a4b32' : '#dce3df',
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 11,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+                  <Layers size={14} color="#0a4b32" />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: selectedSubjectId ? '#0a4b32' : '#0f1f17',
+                      flex: 1,
+                    }}
+                  >
+                    {selectedSubjectId
+                      ? (() => {
+                          const found = subjectOptions.find((s) => s.id === selectedSubjectId);
+                          return found ? `${found.code} • ${found.name}` : 'Selected Subject';
+                        })()
+                      : 'All Subjects'}
+                  </Text>
+                </View>
+                <ChevronDown size={15} color="#5a6b62" />
               </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
 
-        {isLoading && (
-          <View style={{ padding: 30, alignItems: 'center' }}>
-            <ActivityIndicator size="small" color="#0a4b32" />
-            <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 6 }}>
-              Loading official grades...
-            </Text>
-          </View>
-        )}
-
-        {isError && (
-          <View
-            style={{
-              backgroundColor: '#fef2f2',
-              borderRadius: 12,
-              padding: 12,
-              marginBottom: 14,
-              borderWidth: 1,
-              borderColor: '#fecaca',
-            }}
-          >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#b91c1c' }}>Notice</Text>
-            <Text style={{ fontSize: 11, color: '#7f1d1d', marginTop: 2 }}>
-              {error instanceof Error ? error.message : 'Unable to load results.'}
-            </Text>
-          </View>
-        )}
-
-        {resultsList.length === 0 && !isLoading ? (
-          <View
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: 16,
-              padding: 26,
-              alignItems: 'center',
-              borderWidth: 1,
-              borderColor: '#e2e8e4',
-            }}
-          >
-            <Award size={32} color="#94a3b8" />
-            <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f1f17', marginTop: 8 }}>
-              No Published Results
-            </Text>
-            <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 2, textAlign: 'center' }}>
-              Midterm, class tests, and final exam grades will appear here as soon as teachers
-              publish them.
-            </Text>
-          </View>
-        ) : (
-          resultsList.map((exam) => {
-            const isPassed = exam.grade !== 'F' && exam.percentage >= 40;
-            return (
               <View
-                key={exam.markId || exam.examId}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: '#ffffff',
+                  borderWidth: 1,
+                  borderColor: searchQuery ? '#0a4b32' : '#dce3df',
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  height: 44,
+                  gap: 8,
+                }}
+              >
+                <Search size={16} color="#5a6b62" />
+                <TextInput
+                  value={searchQuery}
+                  onChangeText={(text) => {
+                    setSearchQuery(text);
+                    setPage(1);
+                  }}
+                  placeholder="Search exam, subject code or name..."
+                  placeholderTextColor="#94a3b8"
+                  style={{
+                    flex: 1,
+                    fontSize: 13,
+                    fontWeight: '600',
+                    color: '#0f1f17',
+                    paddingVertical: 0,
+                  }}
+                />
+                {searchQuery.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setSearchQuery('');
+                      setPage(1);
+                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <X size={16} color="#5a6b62" />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            {filteredResults.length === 0 ? (
+              <View
                 style={{
                   backgroundColor: '#ffffff',
-                  borderRadius: 16,
-                  padding: 16,
-                  marginBottom: 10,
+                  borderRadius: 18,
+                  padding: 28,
+                  alignItems: 'center',
                   borderWidth: 1,
                   borderColor: '#e2e8e4',
                 }}
               >
-                <View
+                <Award size={32} color="#94a3b8" />
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f1f17', marginTop: 10 }}>
+                  No Published Results
+                </Text>
+                <Text
                   style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
+                    fontSize: 12,
+                    color: '#5a6b62',
+                    marginTop: 4,
+                    textAlign: 'center',
+                    lineHeight: 17,
                   }}
                 >
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f1f17' }}>
-                      {exam.examName}
-                    </Text>
-                    <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2 }}>
-                      {exam.subject.name} ({exam.subject.code}) • Sem {exam.semester}
-                    </Text>
-                  </View>
-
-                  <View
+                  {hasActiveFilters
+                    ? 'No results match your current search or filter.'
+                    : 'Midterm, class tests, and final exam grades will appear here as soon as teachers publish them.'}
+                </Text>
+                {hasActiveFilters && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setSelectedSemester(defaultSemester);
+                      setSelectedExamType('ALL');
+                      setSelectedSubjectId(undefined);
+                      setSearchQuery('');
+                      setPage(1);
+                    }}
                     style={{
-                      backgroundColor: isPassed ? '#ecfdf5' : '#fff1f2',
-                      paddingHorizontal: 8,
-                      paddingVertical: 4,
-                      borderRadius: 6,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      marginTop: 12,
+                      backgroundColor: '#ecfdf5',
+                      paddingHorizontal: 14,
+                      paddingVertical: 8,
+                      borderRadius: 10,
                     }}
                   >
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: '800',
-                        color: isPassed ? '#047857' : '#b91c1c',
-                      }}
-                    >
-                      {exam.obtainedMarks} / {exam.totalMarks}
+                    <RotateCcw size={13} color="#0a4b32" />
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0a4b32' }}>
+                      Reset Filters
                     </Text>
-                  </View>
-                </View>
-
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : (
+              <>
                 <View
                   style={{
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    marginTop: 12,
-                    paddingTop: 10,
-                    borderTopWidth: 1,
-                    borderTopColor: '#f1f5f9',
+                    marginBottom: 10,
+                    paddingHorizontal: 2,
                   }}
                 >
-                  <Text style={{ fontSize: 11, color: '#5a6b62' }}>
-                    Grade:{' '}
-                    <Text
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#5a6b62' }}>
+                    Showing {paginatedResults.length} of {totalItems} results
+                  </Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#0a4b32' }}>
+                    Page {safePage} of {totalPages}
+                  </Text>
+                </View>
+
+                {paginatedResults.map((exam) => {
+                  const isPassed = exam.grade !== 'F' && exam.percentage >= 40;
+                  return (
+                    <View
+                      key={exam.markId || exam.examId}
                       style={{
-                        fontWeight: '800',
-                        color: isPassed ? '#0a4b32' : '#f43f5e',
+                        backgroundColor: '#ffffff',
+                        borderRadius: 18,
+                        padding: 16,
+                        marginBottom: 12,
+                        borderWidth: 1,
+                        borderColor: '#e2e8e4',
                       }}
                     >
-                      {exam.grade} ({exam.gradePoint.toFixed(2)})
-                    </Text>
-                  </Text>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'flex-start',
+                          gap: 10,
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 6,
+                              marginBottom: 6,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <View
+                              style={{
+                                backgroundColor: '#ecfdf5',
+                                paddingHorizontal: 8,
+                                paddingVertical: 3,
+                                borderRadius: 6,
+                              }}
+                            >
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: '#0a4b32' }}>
+                                {formatExamType(exam.examType)}
+                              </Text>
+                            </View>
+                            <View
+                              style={{
+                                backgroundColor: '#f1f5f9',
+                                paddingHorizontal: 8,
+                                paddingVertical: 3,
+                                borderRadius: 6,
+                              }}
+                            >
+                              <Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>
+                                {exam.subject.code} • Sem {exam.semester}
+                              </Text>
+                            </View>
+                          </View>
 
+                          <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f1f17' }}>
+                            {exam.examName}
+                          </Text>
+                          <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2 }}>
+                            {exam.subject.name}
+                          </Text>
+                        </View>
+
+                        <View
+                          style={{
+                            backgroundColor: isPassed ? '#ecfdf5' : '#fff1f2',
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 10,
+                            alignItems: 'flex-end',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 13,
+                              fontWeight: '900',
+                              color: isPassed ? '#047857' : '#b91c1c',
+                            }}
+                          >
+                            {exam.obtainedMarks}/{exam.totalMarks}
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              fontWeight: '700',
+                              color: isPassed ? '#047857' : '#b91c1c',
+                              marginTop: 1,
+                            }}
+                          >
+                            {Number(exam.percentage || 0).toFixed(0)}%
+                          </Text>
+                        </View>
+                      </View>
+
+                      {/* Progress Bar */}
+                      <View
+                        style={{
+                          height: 6,
+                          backgroundColor: '#f1f5f9',
+                          borderRadius: 3,
+                          marginTop: 12,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <View
+                          style={{
+                            height: '100%',
+                            width: `${Math.min(100, Math.max(0, Number(exam.percentage || 0)))}%`,
+                            backgroundColor: isPassed ? '#0a4b32' : '#f43f5e',
+                            borderRadius: 3,
+                          }}
+                        />
+                      </View>
+
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          marginTop: 12,
+                          paddingTop: 10,
+                          borderTopWidth: 1,
+                          borderTopColor: '#f1f5f9',
+                          gap: 8,
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 12, color: '#5a6b62' }}>
+                            Grade:{' '}
+                            <Text
+                              style={{
+                                fontWeight: '900',
+                                color: isPassed ? '#0a4b32' : '#f43f5e',
+                              }}
+                            >
+                              {exam.grade} ({exam.gradePoint.toFixed(2)})
+                            </Text>
+                          </Text>
+                          {exam.publishedAt && (
+                            <Text style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
+                              Published {formatDate(exam.publishedAt)}
+                            </Text>
+                          )}
+                        </View>
+
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                          <TouchableOpacity
+                            onPress={() => setDetailExamId(exam.examId)}
+                            activeOpacity={0.8}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              backgroundColor: '#f0f7f3',
+                              borderWidth: 1,
+                              borderColor: '#cde2d6',
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                              borderRadius: 9,
+                            }}
+                          >
+                            <Eye size={13} color="#0a4b32" />
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                fontWeight: '800',
+                                color: '#0a4b32',
+                                marginLeft: 4,
+                              }}
+                            >
+                              Details
+                            </Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            onPress={() => handleDownloadPdf(exam.examId, exam.examName)}
+                            activeOpacity={0.8}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              backgroundColor: '#0a4b32',
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                              borderRadius: 9,
+                            }}
+                          >
+                            <Download size={13} color="#ffffff" />
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                fontWeight: '800',
+                                color: '#ffffff',
+                                marginLeft: 4,
+                              }}
+                            >
+                              PDF
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+
+                <Pagination
+                  currentPage={safePage}
+                  totalPages={totalPages}
+                  totalItems={totalItems}
+                  pageSize={RESULTS_PAGE_SIZE}
+                  onPageChange={(nextPage) => setPage(nextPage)}
+                />
+              </>
+            )}
+          </>
+        )}
+      </ScrollView>
+
+      {/* Semester Dropdown Modal */}
+      <Modal
+        visible={semesterModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSemesterModalOpen(false)}
+      >
+        <Pressable
+          onPress={() => setSemesterModalOpen(false)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 31, 23, 0.45)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 16,
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              width: '100%',
+              maxWidth: 400,
+              maxHeight: '75%',
+              backgroundColor: '#ffffff',
+              borderRadius: 20,
+              padding: 16,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+            }}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '900', color: '#0f1f17', marginBottom: 4 }}>
+              Select Semester
+            </Text>
+            <Text style={{ fontSize: 11, color: '#5a6b62', marginBottom: 12 }}>
+              Filter transcripts by academic semester
+            </Text>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {[undefined, 1, 2, 3, 4, 5, 6, 7].map((sem) => {
+                const active = selectedSemester === sem;
+                return (
                   <TouchableOpacity
-                    onPress={() => handleDownloadPdf(exam.examId, exam.examName)}
-                    activeOpacity={0.8}
+                    key={sem ?? 'all'}
+                    onPress={() => {
+                      setSelectedSemester(sem);
+                      setSelectedSubjectId(undefined);
+                      setPage(1);
+                      setSemesterModalOpen(false);
+                    }}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      backgroundColor: '#0a4b32',
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 8,
+                      justifyContent: 'space-between',
+                      paddingVertical: 11,
+                      paddingHorizontal: 12,
+                      borderRadius: 12,
+                      backgroundColor: active ? '#ecfdf5' : '#ffffff',
+                      borderWidth: 1,
+                      borderColor: active ? '#0a4b32' : '#e2e8e4',
+                      marginBottom: 8,
                     }}
                   >
-                    <Download size={12} color="#ffffff" />
                     <Text
-                      style={{ fontSize: 11, fontWeight: '700', color: '#ffffff', marginLeft: 4 }}
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: active ? '#0a4b32' : '#0f1f17',
+                      }}
                     >
-                      PDF Mark Sheet
+                      {sem ? `Semester ${sem}` : 'All Semesters'}
                     </Text>
+                    {active && <Check size={16} color="#0a4b32" />}
                   </TouchableOpacity>
-                </View>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Exam Type Dropdown Modal */}
+      <Modal
+        visible={examTypeModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setExamTypeModalOpen(false)}
+      >
+        <Pressable
+          onPress={() => setExamTypeModalOpen(false)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 31, 23, 0.45)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 16,
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              width: '100%',
+              maxWidth: 400,
+              maxHeight: '75%',
+              backgroundColor: '#ffffff',
+              borderRadius: 20,
+              padding: 16,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+            }}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '900', color: '#0f1f17', marginBottom: 4 }}>
+              Select Exam Type
+            </Text>
+            <Text style={{ fontSize: 11, color: '#5a6b62', marginBottom: 12 }}>
+              Filter transcripts by evaluation category
+            </Text>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {EXAM_TYPE_OPTIONS.map((opt) => {
+                const active = selectedExamType === opt.value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    onPress={() => {
+                      setSelectedExamType(opt.value);
+                      setPage(1);
+                      setExamTypeModalOpen(false);
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: 11,
+                      paddingHorizontal: 12,
+                      borderRadius: 12,
+                      backgroundColor: active ? '#ecfdf5' : '#ffffff',
+                      borderWidth: 1,
+                      borderColor: active ? '#0a4b32' : '#e2e8e4',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: active ? '#0a4b32' : '#0f1f17',
+                      }}
+                    >
+                      {opt.label}
+                    </Text>
+                    {active && <Check size={16} color="#0a4b32" />}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Subject Filter Dropdown Modal */}
+      <Modal
+        visible={subjectModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSubjectModalOpen(false)}
+      >
+        <Pressable
+          onPress={() => setSubjectModalOpen(false)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 31, 23, 0.45)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 16,
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              width: '100%',
+              maxWidth: 420,
+              maxHeight: '75%',
+              backgroundColor: '#ffffff',
+              borderRadius: 20,
+              padding: 16,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+            }}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '900', color: '#0f1f17', marginBottom: 4 }}>
+              Select Subject
+            </Text>
+            <Text style={{ fontSize: 11, color: '#5a6b62', marginBottom: 12 }}>
+              Filter transcripts by subject
+            </Text>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <TouchableOpacity
+                onPress={() => {
+                  setSelectedSubjectId(undefined);
+                  setPage(1);
+                  setSubjectModalOpen(false);
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: 11,
+                  paddingHorizontal: 12,
+                  borderRadius: 12,
+                  backgroundColor: !selectedSubjectId ? '#ecfdf5' : '#f8faf9',
+                  borderWidth: 1,
+                  borderColor: !selectedSubjectId ? '#0a4b32' : '#edf2ef',
+                  marginBottom: 8,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '800',
+                    color: !selectedSubjectId ? '#0a4b32' : '#0f1f17',
+                  }}
+                >
+                  All Subjects
+                </Text>
+                {!selectedSubjectId && <Check size={16} color="#0a4b32" />}
+              </TouchableOpacity>
+
+              {subjectOptions.map((sub) => {
+                const active = selectedSubjectId === sub.id;
+                return (
+                  <TouchableOpacity
+                    key={sub.id}
+                    onPress={() => {
+                      setSelectedSubjectId(sub.id);
+                      setPage(1);
+                      setSubjectModalOpen(false);
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: 11,
+                      paddingHorizontal: 12,
+                      borderRadius: 12,
+                      backgroundColor: active ? '#ecfdf5' : '#ffffff',
+                      borderWidth: 1,
+                      borderColor: active ? '#0a4b32' : '#e2e8e4',
+                      marginBottom: 8,
+                      gap: 10,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '800',
+                          color: '#0a4b32',
+                          marginBottom: 2,
+                        }}
+                      >
+                        {sub.code}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: '700',
+                          color: active ? '#0a4b32' : '#0f1f17',
+                        }}
+                      >
+                        {sub.name}
+                      </Text>
+                    </View>
+                    {active && <Check size={16} color="#0a4b32" />}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Individual Result Details Modal */}
+      <Modal
+        visible={Boolean(detailExamId)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDetailExamId(null)}
+      >
+        <Pressable
+          onPress={() => setDetailExamId(null)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 31, 23, 0.5)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 16,
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              width: '100%',
+              maxWidth: 440,
+              backgroundColor: '#ffffff',
+              borderRadius: 22,
+              padding: 18,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 12,
+              }}
+            >
+              <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f1f17' }}>
+                Evaluation Details
+              </Text>
+              <TouchableOpacity
+                onPress={() => setDetailExamId(null)}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: '#f1f5f9',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <X size={16} color="#334155" />
+              </TouchableOpacity>
+            </View>
+
+            {loadingDetail ? (
+              <View style={{ paddingVertical: 30, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color="#0a4b32" />
+                <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 8 }}>
+                  Loading evaluation sheet...
+                </Text>
               </View>
-            );
-          })
-        )}
-      </ScrollView>
+            ) : detailData ? (
+              <View style={{ gap: 12 }}>
+                <View
+                  style={{
+                    backgroundColor: '#0a4b32',
+                    borderRadius: 16,
+                    padding: 14,
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#a7f3d0' }}>
+                      {formatExamType(detailData.examType)}
+                    </Text>
+                    <Text
+                      style={{ fontSize: 16, fontWeight: '900', color: '#ffffff', marginTop: 2 }}
+                    >
+                      {detailData.examName}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: '#d1fae5', marginTop: 2 }}>
+                      {detailData.subject.name} ({detailData.subject.code})
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.14)',
+                      borderRadius: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 18, fontWeight: '900', color: '#ffffff' }}>
+                      {detailData.grade}
+                    </Text>
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#fde68a' }}>
+                      {detailData.gradePoint.toFixed(2)} GP
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View
+                    style={{
+                      flex: 1,
+                      backgroundColor: '#f8faf9',
+                      borderRadius: 12,
+                      padding: 12,
+                      borderWidth: 1,
+                      borderColor: '#e2e8e4',
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#5a6b62' }}>
+                      MARKS OBTAINED
+                    </Text>
+                    <Text
+                      style={{ fontSize: 17, fontWeight: '900', color: '#0f1f17', marginTop: 3 }}
+                    >
+                      {detailData.obtainedMarks} / {detailData.totalMarks}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      flex: 1,
+                      backgroundColor: '#f8faf9',
+                      borderRadius: 12,
+                      padding: 12,
+                      borderWidth: 1,
+                      borderColor: '#e2e8e4',
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#5a6b62' }}>
+                      PERCENTAGE
+                    </Text>
+                    <Text
+                      style={{ fontSize: 17, fontWeight: '900', color: '#0a4b32', marginTop: 3 }}
+                    >
+                      {Number(detailData.percentage || 0).toFixed(1)}%
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ gap: 6, paddingHorizontal: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <User size={13} color="#5a6b62" />
+                    <Text style={{ fontSize: 12, color: '#334155' }}>
+                      Evaluator: <Text style={{ fontWeight: '700' }}>{detailData.teacherName || 'Faculty'}</Text>
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Calendar size={13} color="#5a6b62" />
+                    <Text style={{ fontSize: 12, color: '#334155' }}>
+                      Published: <Text style={{ fontWeight: '700' }}>{formatDate(detailData.publishedAt)}</Text>
+                    </Text>
+                  </View>
+                  {detailData.remarks ? (
+                    <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
+                      Remarks: {detailData.remarks}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    const id = detailData.examId;
+                    const title = detailData.examName;
+                    setDetailExamId(null);
+                    handleDownloadPdf(id, title);
+                  }}
+                  activeOpacity={0.85}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: '#0a4b32',
+                    paddingVertical: 12,
+                    borderRadius: 12,
+                    marginTop: 4,
+                  }}
+                >
+                  <Download size={15} color="#ffffff" />
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff', marginLeft: 6 }}>
+                    Download Official PDF Mark Sheet
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <Text style={{ fontSize: 12, color: '#5a6b62', textAlign: 'center', padding: 16 }}>
+                Unable to load evaluation details.
+              </Text>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
