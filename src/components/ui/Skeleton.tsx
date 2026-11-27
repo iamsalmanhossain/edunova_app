@@ -1,12 +1,11 @@
-import React from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, ActivityIndicator, Animated, Easing, Platform } from 'react-native';
 import { Colors } from '../../constants/brand';
 
 interface SkeletonProps {
   height?: number;
   width?: number | string;
   borderRadius?: number;
-  className?: string;
   style?: object;
 }
 
