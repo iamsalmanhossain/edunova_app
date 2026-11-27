@@ -258,17 +258,91 @@ export const teacherService = {
     const qs = query.toString() ? `?${query.toString()}` : '';
     const res = await apiClient.get<unknown>(`/dashboard/teacher/results${qs}`);
 
+    const normalizeResultItem = (item: Record<string, unknown>): TeacherResultListItem => {
+      const base = item as unknown as TeacherResultListItem & {
+        examName?: string;
+        title?: string;
+        _count?: { marks?: number; entries?: number; results?: number; students?: number };
+        marks?: Array<{ obtainedMarks?: number; isPassed?: boolean }>;
+        stats?: Record<string, unknown>;
+      };
+      const rawStats = (base.stats || {}) as Record<string, unknown>;
+      const marksArr = Array.isArray(base.marks) ? base.marks : null;
+      const totalMarksNum = Number(base.totalMarks) || 100;
+      const passMarksNum = Number(base.passMarks) || Math.round(totalMarksNum * 0.4);
+
+      const enteredCount =
+        (rawStats.marksEnteredCount as number | undefined) ??
+        (rawStats.enteredCount as number | undefined) ??
+        (rawStats.submittedCount as number | undefined) ??
+        base._count?.marks ??
+        base._count?.entries ??
+        base._count?.results ??
+        (marksArr ? marksArr.length : undefined);
+
+      const eligibleCount =
+        (rawStats.totalEligibleStudents as number | undefined) ??
+        (rawStats.totalStudents as number | undefined) ??
+        (rawStats.eligibleCount as number | undefined) ??
+        base._count?.students;
+
+      let avgMarks =
+        (rawStats.averageMarks as number | undefined) ??
+        (rawStats.avgMarks as number | undefined) ??
+        (rawStats.average as number | undefined);
+      if (avgMarks === undefined && marksArr && marksArr.length > 0) {
+        const sum = marksArr.reduce((acc, m) => acc + (Number(m.obtainedMarks) || 0), 0);
+        avgMarks = Number((sum / marksArr.length).toFixed(1));
+      }
+
+      let passRate =
+        (rawStats.passRate as number | undefined) ??
+        (rawStats.passPercentage as number | undefined);
+      if (passRate === undefined && marksArr && marksArr.length > 0) {
+        const passed = marksArr.filter(
+          (m) => m.isPassed ?? (Number(m.obtainedMarks) || 0) >= passMarksNum
+        ).length;
+        passRate = Math.round((passed / marksArr.length) * 100);
+      }
+
+      const hasAnyStats =
+        enteredCount !== undefined ||
+        eligibleCount !== undefined ||
+        avgMarks !== undefined ||
+        passRate !== undefined;
+
+      return {
+        ...base,
+        name: base.name || base.examName || base.title || 'Assessment',
+        stats: hasAnyStats
+          ? {
+              totalEligibleStudents: eligibleCount,
+              marksEnteredCount: enteredCount,
+              averageMarks: avgMarks,
+              passRate,
+            }
+          : undefined,
+      };
+    };
+
     const raw = res.data as Record<string, unknown> | unknown[];
     if (Array.isArray(raw)) {
-      return { results: raw as TeacherResultListItem[] };
+      return {
+        results: raw.map((r) => normalizeResultItem(r as Record<string, unknown>)),
+      };
     }
     if (raw && typeof raw === 'object') {
       const items =
-        (raw as { results?: TeacherResultListItem[]; data?: TeacherResultListItem[] }).results ||
-        (raw as { data?: TeacherResultListItem[] }).data ||
+        (raw as { results?: unknown[]; data?: unknown[] }).results ||
+        (raw as { data?: unknown[] }).data ||
         [];
       const meta = (raw as { meta?: { total: number; page: number; limit: number; totalPages: number } }).meta;
-      return { results: Array.isArray(items) ? items : [], meta };
+      return {
+        results: Array.isArray(items)
+          ? items.map((r) => normalizeResultItem(r as Record<string, unknown>))
+          : [],
+        meta,
+      };
     }
     return { results: [] };
   },
@@ -391,5 +465,17 @@ export const teacherService = {
     const query = new URLSearchParams({ subjectId, download: 'true', token: token || '' });
     if (semester) query.set('semester', semester.toString());
     return `${API_BASE_URL}/dashboard/teacher/marks/subject-overview/pdf?${query.toString()}`;
+  },
+
+  async getResultPdfUrl(resultId: string): Promise<string> {
+    const token = await secureStorage.getAccessToken();
+    const query = new URLSearchParams({ download: 'true', token: token || '' });
+    return `${API_BASE_URL}/dashboard/teacher/results/${resultId}/pdf?${query.toString()}`;
+  },
+
+  async getResultExcelUrl(resultId: string): Promise<string> {
+    const token = await secureStorage.getAccessToken();
+    const query = new URLSearchParams({ token: token || '' });
+    return `${API_BASE_URL}/dashboard/teacher/results/${resultId}/excel?${query.toString()}`;
   },
 };
