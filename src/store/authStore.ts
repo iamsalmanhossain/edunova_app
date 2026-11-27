@@ -61,7 +61,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
     updateUser: (patch) => {
       const current = get().user;
       if (!current) return;
-      set({ user: { ...current, ...patch } });
+      const nextUser = { ...current, ...patch };
+      void secureStorage.setUser(nextUser);
+      set({ user: nextUser });
     },
 
     setActiveShift: (shift) => {
