@@ -1,36 +1,224 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
+  RefreshControl,
   TouchableOpacity,
-  SafeAreaView,
   Platform,
   Switch,
+  Image,
+  Modal,
+  Pressable,
+  TextInput,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as ImagePicker from 'expo-image-picker';
+import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { useAuthStore } from '../../store/authStore';
+import { commonService } from '../../services/commonService';
+import { authService } from '../../services/authService';
 import { InstitutePickerModal } from '../../components/ui/InstitutePickerModal';
 import { CustomAlertModal } from '../../components/ui/CustomAlertModal';
+import { StudentProfileSkeleton } from '../../components/ui/Skeleton';
+import { GenderType, UpdateUserProfilePayload } from '../../types';
 import {
   Building2,
   Fingerprint,
   LogOut,
-  GraduationCap,
   ChevronRight,
   ShieldCheck,
   Mail,
   Phone,
+  User as UserIcon,
+  Camera,
+  Edit3,
+  Droplets,
+  MapPin,
+  Users,
+  Smartphone,
+  Trash2,
+  X,
+  Check,
+  AlertCircle,
+  Settings,
 } from 'lucide-react-native';
-import { router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
+
+const GENDER_OPTIONS: Array<{ value: GenderType; label: string }> = [
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+  { value: 'OTHER', label: 'Other' },
+];
 
 export default function StudentProfile() {
-  const { user, currentInstitute, biometricEnabled, setBiometricEnabled, logout } = useAuthStore();
+  const queryClient = useQueryClient();
+  const { user, updateUser, currentInstitute, biometricEnabled, setBiometricEnabled, logout } =
+    useAuthStore();
+
   const [showInstituteModal, setShowInstituteModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [sessionsModalOpen, setSessionsModalOpen] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
-  const handleLogout = () => {
-    setShowLogoutModal(true);
+  // Edit form state
+  const [nameInput, setNameInput] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [bloodGroupInput, setBloodGroupInput] = useState('');
+  const [guardianNameInput, setGuardianNameInput] = useState('');
+  const [guardianPhoneInput, setGuardianPhoneInput] = useState('');
+  const [addressInput, setAddressInput] = useState('');
+  const [genderInput, setGenderInput] = useState<GenderType | undefined>(undefined);
+
+  const {
+    data: profile,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isRefetching,
+  } = useQuery({
+    queryKey: ['student-my-profile'],
+    queryFn: () => commonService.getMyProfile(),
+  });
+
+  const {
+    data: sessions = [],
+    isLoading: loadingSessions,
+    refetch: refetchSessions,
+  } = useQuery({
+    queryKey: ['auth-active-sessions'],
+    queryFn: () => authService.getActiveSessions(),
+    enabled: sessionsModalOpen,
+  });
+
+  // Keep authStore synced with latest fetched profile
+  useEffect(() => {
+    if (profile) {
+      updateUser({
+        name: profile.name,
+        phone: profile.phone ?? undefined,
+        avatarUrl: profile.avatarUrl ?? undefined,
+        studentProfile: profile.studentProfile ?? user?.studentProfile,
+      });
+    }
+  }, [profile]);
+
+  const activeUser = profile || user;
+  const studentProf = activeUser?.studentProfile;
+  const avatarUrl = activeUser?.avatarUrl || null;
+
+  const updateProfileMutation = useMutation({
+    mutationFn: (payload: UpdateUserProfilePayload) => commonService.updateMyProfile(payload),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['student-my-profile'], updated);
+      updateUser({
+        name: updated.name,
+        phone: updated.phone ?? undefined,
+        avatarUrl: updated.avatarUrl ?? undefined,
+        studentProfile: updated.studentProfile ?? user?.studentProfile,
+      });
+      setEditModalOpen(false);
+      setPhotoModalOpen(false);
+    },
+    onError: (err) => {
+      Alert.alert(
+        'Update Failed',
+        err instanceof Error ? err.message : 'Unable to update profile.'
+      );
+    },
+  });
+
+  const revokeSessionMutation = useMutation({
+    mutationFn: (id: string) => authService.revokeSession(id),
+    onSuccess: () => refetchSessions(),
+  });
+
+  const openEditModal = () => {
+    setNameInput(activeUser?.name || '');
+    setPhoneInput(activeUser?.phone || '');
+    setBloodGroupInput(studentProf?.bloodGroup || '');
+    setGuardianNameInput(studentProf?.guardianName || '');
+    setGuardianPhoneInput(studentProf?.guardianPhone || '');
+    setAddressInput(studentProf?.address || '');
+    setGenderInput(studentProf?.gender || undefined);
+    setEditModalOpen(true);
+  };
+
+  const handleSaveProfile = () => {
+    if (!nameInput.trim()) {
+      Alert.alert('Validation', 'Name cannot be empty.');
+      return;
+    }
+
+    const payload: UpdateUserProfilePayload = {
+      name: nameInput.trim(),
+      phone: phoneInput.trim() || null,
+      studentProfile: {
+        ...(bloodGroupInput.trim() ? { bloodGroup: bloodGroupInput.trim() } : {}),
+        ...(guardianNameInput.trim() ? { guardianName: guardianNameInput.trim() } : {}),
+        ...(guardianPhoneInput.trim() ? { guardianPhone: guardianPhoneInput.trim() } : {}),
+        ...(addressInput.trim() ? { address: addressInput.trim() } : {}),
+        ...(genderInput ? { gender: genderInput } : {}),
+      },
+    };
+    updateProfileMutation.mutate(payload);
+  };
+
+  const handlePickAndUploadAvatar = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        'Permission Required',
+        'Please allow photo library access to update your profile photo.'
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.85,
+    });
+
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+
+    setUploadingAvatar(true);
+    try {
+      const uploaded = await commonService.uploadAsset({
+        uri: asset.uri,
+        name: asset.fileName || `avatar-${Date.now()}.jpg`,
+        mimeType: asset.mimeType || 'image/jpeg',
+        file: (asset as unknown as { file?: File }).file,
+      });
+      const imageUrl = uploaded.secureUrl || uploaded.url;
+      await updateProfileMutation.mutateAsync({ avatarUrl: imageUrl });
+    } catch (err) {
+      Alert.alert(
+        'Upload Failed',
+        err instanceof Error ? err.message : 'Unable to upload profile picture.'
+      );
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleRemoveAvatar = () => {
+    Alert.alert('Remove Photo', 'Remove your profile picture and use the default icon?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => updateProfileMutation.mutate({ avatarUrl: null }),
+      },
+    ]);
   };
 
   const confirmLogout = async () => {
