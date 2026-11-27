@@ -157,30 +157,42 @@ export default function StudentDashboard() {
   const isGoodAttendance = attendanceRateNum >= 75;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#fcfdfc' }}>
+    <SafeAreaView edges={[]} style={{ flex: 1, backgroundColor: '#fcfdfc' }}>
       <ScrollView
-        contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          width: '97%',
+          maxWidth: 720,
+          alignSelf: 'center',
+          paddingTop: 4,
+          paddingBottom: 105,
+        }}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={() => {
               refetch();
               refetchReminders();
+              queryClient.invalidateQueries({ queryKey: ['student-notifications-unread'] });
             }}
             tintColor="#0a4b32"
           />
         }
       >
-        {/* 1. StudentWelcomeBanner */}
+        {isLoading && !data ? (
+          <StudentDashboardSkeleton />
+        ) : (
+          <>
+            {/* 1. Welcome Banner */}
         <View
           style={{
             backgroundColor: '#0a4b32',
-            borderRadius: 24,
-            padding: 20,
-            marginBottom: 16,
+            borderRadius: 22,
+            padding: 18,
+            marginBottom: 14,
             shadowColor: '#0a4b32',
             shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.22,
+            shadowOpacity: 0.2,
             shadowRadius: 14,
             elevation: 6,
             borderWidth: 1,
@@ -194,10 +206,10 @@ export default function StudentDashboard() {
                 alignItems: 'center',
                 backgroundColor: 'rgba(255, 255, 255, 0.14)',
                 paddingHorizontal: 10,
-                paddingVertical: 4,
+                paddingVertical: 5,
                 borderRadius: 20,
                 borderWidth: 1,
-                borderColor: 'rgba(255, 255, 255, 0.2)',
+                borderColor: 'rgba(255, 255, 255, 0.18)',
               }}
             >
               <View
@@ -215,102 +227,113 @@ export default function StudentDashboard() {
             </View>
           </View>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={{ fontSize: 20, fontWeight: '900', color: '#ffffff', flex: 1 }}>
-              Welcome back, {studentName.split(' ')[0]}!
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: '#d1fae5' }}>
+                {greeting},
+              </Text>
+              {isEvening ? (
+                <Moon size={16} color="#fbbf24" style={{ marginLeft: 7 }} />
+              ) : (
+                <Sun size={16} color="#fbbf24" style={{ marginLeft: 7 }} />
+              )}
+            </View>
+            <Text style={{ fontSize: 23, fontWeight: '900', color: '#ffffff', marginTop: 2 }}>
+              {studentName}
             </Text>
-            <Sparkles size={18} color="#c48b28" />
           </View>
 
           <Text
             style={{
-              fontSize: 12,
-              color: 'rgba(209, 250, 229, 0.85)',
-              marginTop: 4,
+              fontSize: 12.5,
+              color: 'rgba(209, 250, 229, 0.88)',
+              marginTop: 6,
               lineHeight: 18,
             }}
           >
-            {student?.institute?.name || currentInstitute.name} student portal is active. Review your
-            attendance standing, CGPA, and upcoming exams.
+            {student?.institute?.name || currentInstitute.name} student portal is active. Review
+            today&apos;s shift timetable, attendance standing, and upcoming exams.
           </Text>
-
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-            <TouchableOpacity
-              onPress={() => router.push('/(student)/attendance')}
-              activeOpacity={0.85}
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.12)',
-                borderWidth: 1,
-                borderColor: 'rgba(255, 255, 255, 0.25)',
-                paddingVertical: 9,
-                paddingHorizontal: 14,
-                borderRadius: 12,
-                flexDirection: 'row',
-                alignItems: 'center',
-              }}
-            >
-              <FileText size={14} color="#c48b28" />
-              <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff', marginLeft: 6 }}>
-                Attendance Logs
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => router.push('/(student)/results')}
-              activeOpacity={0.85}
-              style={{
-                backgroundColor: '#c48b28',
-                paddingVertical: 9,
-                paddingHorizontal: 14,
-                borderRadius: 12,
-                flexDirection: 'row',
-                alignItems: 'center',
-              }}
-            >
-              <Award size={14} color="#ffffff" />
-              <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff', marginLeft: 6 }}>
-                Transcripts
-              </Text>
-            </TouchableOpacity>
-          </View>
         </View>
 
-        {/* Fresh Semester Banner */}
-        {data?.isFreshSemester && (
+        {/* 2. Timed Welcome / Semester Change Banner */}
+        {bannerMode === 'new_user' && (
           <View
             style={{
               backgroundColor: '#ecfdf5',
-              borderRadius: 16,
+              borderRadius: 18,
               padding: 14,
               marginBottom: 14,
               borderWidth: 1,
               borderColor: '#a7f3d0',
               flexDirection: 'row',
               alignItems: 'flex-start',
-              gap: 10,
+              gap: 12,
             }}
           >
             <View
               style={{
-                padding: 8,
-                borderRadius: 10,
+                width: 40,
+                height: 40,
+                borderRadius: 12,
                 backgroundColor: '#0a4b32',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              <Sparkles size={16} color="#c48b28" />
+              <BadgeCheck size={20} color="#c48b28" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontWeight: '800', color: '#0a4b32' }}>
-                Welcome to Semester {data.currentSemester || semesterNum}! Fresh Session Started
+              <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#0a4b32' }}>
+                Welcome to bdEduNova, {firstName}!
               </Text>
-              <Text style={{ fontSize: 11, color: '#3c4e45', marginTop: 2, lineHeight: 16 }}>
-                Attendance logs and examination marks will appear here as your teachers publish them.
+              <Text style={{ fontSize: 11.5, color: '#3c4e45', marginTop: 3, lineHeight: 17 }}>
+                Your student account is now active. Track your daily attendance, class diary notes,
+                and published exam transcripts right here.
               </Text>
             </View>
           </View>
         )}
 
-        {/* Semester Switcher Bar */}
+        {bannerMode === 'semester_change' && (
+          <View
+            style={{
+              backgroundColor: '#ecfdf5',
+              borderRadius: 18,
+              padding: 14,
+              marginBottom: 14,
+              borderWidth: 1,
+              borderColor: '#a7f3d0',
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 12,
+            }}
+          >
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 12,
+                backgroundColor: '#0a4b32',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <GraduationCap size={20} color="#c48b28" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#0a4b32' }}>
+                Welcome to Semester {semesterNum}! Fresh Academic Session Started
+              </Text>
+              <Text style={{ fontSize: 11.5, color: '#3c4e45', marginTop: 3, lineHeight: 17 }}>
+                Your academic records for this term have begun with a clean slate. Attendance logs
+                and examination marks will appear as your teachers publish them.
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* Semester Switcher (if multiple semesters available) */}
         {availableSemesters.length > 1 && (
           <View
             style={{
@@ -330,7 +353,7 @@ export default function StudentDashboard() {
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {availableSemesters.map((s) => {
-                const active = (selectedSemester ?? data?.currentSemester ?? semesterNum) === s;
+                const active = semesterNum === s;
                 return (
                   <TouchableOpacity
                     key={s}
@@ -356,15 +379,6 @@ export default function StudentDashboard() {
                 );
               })}
             </ScrollView>
-          </View>
-        )}
-
-        {isLoading && (
-          <View style={{ padding: 24, alignItems: 'center' }}>
-            <ActivityIndicator size="small" color="#0a4b32" />
-            <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 6 }}>
-              Syncing academic dashboard...
-            </Text>
           </View>
         )}
 
