@@ -3,9 +3,9 @@ import { View, Text, TouchableOpacity, Image } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Href } from 'expo-router';
 import { Bell, GraduationCap, User as UserIcon } from 'lucide-react-native';
-import { commonService } from '../../services/portalApis';
-import { useAuthStore } from '../../store/authStore';
-import { NotificationModal } from './NotificationModal';
+import { commonService } from '@/services/portalApis';
+import { useAuthStore } from '@/store/authStore';
+import { NotificationModal } from '@/components/common/NotificationModal';
 
 interface PortalHeaderProps {
   portalLabel?: string;
@@ -156,7 +156,7 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => router.push(profileRoute)}
+            onPress={() => router.navigate(profileRoute)}
             activeOpacity={0.85}
             style={{
               width: 42,
