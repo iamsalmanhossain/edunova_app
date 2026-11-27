@@ -403,164 +403,17 @@ export default function StudentDashboard() {
           </View>
         )}
 
-        {/* 2. 4-Card Metrics Grid */}
+        {/* 3. 2x2 KPI Metrics Grid */}
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
+          {/* Overall Attendance */}
           <TouchableOpacity
-            activeOpacity={0.8}
+            activeOpacity={0.85}
             onPress={() => router.push('/(student)/attendance')}
             style={{
               flex: 1,
               backgroundColor: '#ffffff',
-              borderRadius: 16,
-              padding: 14,
-              borderWidth: 1,
-              borderColor: '#e2e8e4',
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#5a6b62' }}>
-                Overall Attendance
-              </Text>
-              <View
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 14,
-                  backgroundColor: '#ecfdf5',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Clock size={14} color="#0a4b32" />
-              </View>
-            </View>
-            <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17', marginTop: 8 }}>
-              {attendanceRate}
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-              <View
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: isGoodAttendance ? '#10b981' : '#f43f5e',
-                  marginRight: 5,
-                }}
-              />
-              <Text
-                style={{
-                  fontSize: 10,
-                  fontWeight: '700',
-                  color: isGoodAttendance ? '#047857' : '#e11d48',
-                }}
-              >
-                {isGoodAttendance ? 'BTEB Eligible' : 'Low (<75%)'}
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.push('/(student)/results')}
-            style={{
-              flex: 1,
-              backgroundColor: '#ffffff',
-              borderRadius: 16,
-              padding: 14,
-              borderWidth: 1,
-              borderColor: '#e2e8e4',
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#5a6b62' }}>
-                Academic CGPA
-              </Text>
-              <View
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 14,
-                  backgroundColor: '#fef3c7',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Award size={14} color="#92400e" />
-              </View>
-            </View>
-            <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17', marginTop: 8 }}>
-              {cgpa}{' '}
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>/4.00</Text>
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-              <View
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: '#c48b28',
-                  marginRight: 5,
-                }}
-              />
-              <Text style={{ fontSize: 10, fontWeight: '700', color: '#92400e' }}>
-                {data?.metrics?.academics?.publishedResultsCount ?? 0} Results Published
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 18 }}>
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: '#ffffff',
-              borderRadius: 16,
-              padding: 14,
-              borderWidth: 1,
-              borderColor: '#e2e8e4',
-            }}
-          >
-            <Text style={{ fontSize: 11, fontWeight: '700', color: '#5a6b62' }}>
-              Enrolled Subjects
-            </Text>
-            <Text style={{ fontSize: 20, fontWeight: '900', color: '#0f1f17', marginTop: 6 }}>
-              {enrolledCount} Courses
-            </Text>
-            <Text style={{ fontSize: 10, color: '#5a6b62', marginTop: 3 }}>
-              {creditHours} Total Credit Hours
-            </Text>
-          </View>
-
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: '#ffffff',
-              borderRadius: 16,
-              padding: 14,
-              borderWidth: 1,
-              borderColor: '#e2e8e4',
-            }}
-          >
-            <Text style={{ fontSize: 11, fontWeight: '700', color: '#5a6b62' }}>
-              Board Credentials
-            </Text>
-            <Text style={{ fontSize: 16, fontWeight: '900', color: '#0a4b32', marginTop: 6 }}>
-              Roll: {rollNo}
-            </Text>
-            <Text style={{ fontSize: 10, color: '#5a6b62', marginTop: 3 }} numberOfLines={1}>
-              Reg: {regNo}
-            </Text>
-          </View>
-        </View>
-
-        {/* 3. Upcoming Exams Widget */}
-        {reminders && reminders.length > 0 && (
-          <View
-            style={{
-              backgroundColor: '#ffffff',
               borderRadius: 18,
-              padding: 16,
-              marginBottom: 16,
+              padding: 14,
               borderWidth: 1,
               borderColor: '#e2e8e4',
             }}
@@ -570,21 +423,512 @@ export default function StudentDashboard() {
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: 12,
+                marginBottom: 10,
               }}
             >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: '#ecfdf5',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Clock size={16} color="#0a4b32" />
+              </View>
+              <ChevronRight size={16} color="#94a3b8" />
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>
+              Overall Attendance
+            </Text>
+            <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17', marginTop: 2 }}>
+              {attendanceRate}
+            </Text>
+            <View
+              style={{
+                height: 1,
+                backgroundColor: '#f1f5f9',
+                marginVertical: 10,
+              }}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: !hasAttendanceRecords
+                    ? '#94a3b8'
+                    : isGoodAttendance
+                    ? '#10b981'
+                    : '#f43f5e',
+                  marginRight: 6,
+                }}
+              />
+              <Text style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62' }}>
+                {!hasAttendanceRecords
+                  ? 'No records yet'
+                  : isGoodAttendance
+                  ? 'BTEB Eligible'
+                  : 'Low (<75%)'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* Academic CGPA */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/(student)/results')}
+            style={{
+              flex: 1,
+              backgroundColor: '#ffffff',
+              borderRadius: 18,
+              padding: 14,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: '#fef8ec',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Award size={16} color="#c48b28" />
+              </View>
+              <ChevronRight size={16} color="#94a3b8" />
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>
+              Academic CGPA
+            </Text>
+            <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17', marginTop: 2 }}>
+              {cgpa}{' '}
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>/ 4.00</Text>
+            </Text>
+            <View
+              style={{
+                height: 1,
+                backgroundColor: '#f1f5f9',
+                marginVertical: 10,
+              }}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: '#c48b28',
+                  marginRight: 6,
+                }}
+              />
+              <Text style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62' }}>
+                {publishedCount > 0 ? `${publishedCount} Results Published` : 'Awaiting evaluations'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
+          {/* Enrolled Courses */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/(student)/diary')}
+            style={{
+              flex: 1,
+              backgroundColor: '#ffffff',
+              borderRadius: 18,
+              padding: 14,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: '#ecfdf5',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <BookOpen size={16} color="#0a4b32" />
+              </View>
+              <ChevronRight size={16} color="#94a3b8" />
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>
+              Enrolled Courses
+            </Text>
+            <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17', marginTop: 2 }}>
+              {enrolledCount}{' '}
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>Subjects</Text>
+            </Text>
+            <View
+              style={{
+                height: 1,
+                backgroundColor: '#f1f5f9',
+                marginVertical: 10,
+              }}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: '#0a4b32',
+                  marginRight: 6,
+                }}
+              />
+              <Text style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62' }}>
+                {creditHours} Credit Hours
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* Roll & Registration */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/(student)/profile')}
+            style={{
+              flex: 1,
+              backgroundColor: '#ffffff',
+              borderRadius: 18,
+              padding: 14,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: '#eef2ff',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <GraduationCap size={16} color="#4f46e5" />
+              </View>
+              <ChevronRight size={16} color="#94a3b8" />
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>
+              Roll &amp; Registration
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{ fontSize: 20, fontWeight: '900', color: '#0f1f17', marginTop: 2 }}
+            >
+              {rollNo}
+            </Text>
+            <View
+              style={{
+                height: 1,
+                backgroundColor: '#f1f5f9',
+                marginVertical: 10,
+              }}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: '#4f46e5',
+                  marginRight: 6,
+                }}
+              />
+              <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62', flex: 1 }}>
+                Reg: {regNo}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* 4. Current Semester Subjects */}
+        <View
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: 20,
+            padding: 16,
+            marginBottom: 14,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 14,
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Bell size={16} color="#c48b28" />
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f1f17', marginLeft: 6 }}>
-                  Upcoming Exam Alerts
+                <BookOpen size={16} color="#0a4b32" />
+                <Text style={{ fontSize: 15.5, fontWeight: '800', color: '#0f1f17', marginLeft: 7 }}>
+                  Current Semester Subjects
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => router.push('/(student)/diary')}>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0a4b32' }}>Diary →</Text>
-              </TouchableOpacity>
+              <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2 }}>
+                Registered courses for Semester {semesterNum}
+              </Text>
             </View>
 
-            {reminders.slice(0, 3).map((item) => (
+            <View
+              style={{
+                backgroundColor: '#ecfdf5',
+                borderWidth: 1,
+                borderColor: '#a7f3d0',
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 14,
+              }}
+            >
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0a4b32' }}>
+                {enrolledSubjects.length} Courses
+              </Text>
+            </View>
+          </View>
+
+          {enrolledSubjects.length === 0 ? (
+            <Text style={{ fontSize: 12.5, color: '#5a6b62', textAlign: 'center', paddingVertical: 14 }}>
+              No subjects registered for this semester yet.
+            </Text>
+          ) : (
+            enrolledSubjects.map((sub, idx) => (
+              <View
+                key={sub.id}
+                style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: 14,
+                  padding: 14,
+                  marginBottom: idx === enrolledSubjects.length - 1 ? 0 : 10,
+                  borderWidth: 1,
+                  borderColor: '#e2e8e4',
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  }}
+                >
+                  <View
+                    style={{
+                      backgroundColor: '#ecfdf5',
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 6,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#0a4b32' }}>
+                      {sub.code}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={{
+                      backgroundColor: '#f4f6f5',
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 6,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#5a6b62' }}>
+                      {sub.credit} Credits
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={{ fontSize: 14.5, fontWeight: '800', color: '#0f1f17' }}>
+                  {sub.name}
+                </Text>
+
+                <View
+                  style={{
+                    height: 1,
+                    backgroundColor: '#f1f5f9',
+                    marginVertical: 9,
+                  }}
+                />
+
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <CheckCircle2 size={13} color="#10b981" />
+                  <Text style={{ fontSize: 11.5, color: '#5a6b62', marginLeft: 5 }}>
+                    Curriculum Approved
+                  </Text>
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+
+        {/* 5. Latest Examination Results */}
+        <View
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: 20,
+            padding: 16,
+            marginBottom: 14,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 12,
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Award size={16} color="#0a4b32" />
+                <Text style={{ fontSize: 15.5, fontWeight: '800', color: '#0f1f17', marginLeft: 7 }}>
+                  Latest Examination Results
+                </Text>
+              </View>
+              <Text style={{ fontSize: 11.5, color: '#5a6b62', marginTop: 2 }}>
+                Recently published grades and evaluation sheets
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => router.push('/(student)/results')}
+              style={{ flexDirection: 'row', alignItems: 'center' }}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0a4b32' }}>View All</Text>
+              <ArrowRight size={13} color="#0a4b32" style={{ marginLeft: 3 }} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ height: 1, backgroundColor: '#f1f5f9', marginBottom: 10 }} />
+
+          {recentResults.length === 0 ? (
+            <Text
+              style={{
+                fontSize: 12.5,
+                color: '#5a6b62',
+                textAlign: 'center',
+                paddingVertical: 18,
+              }}
+            >
+              No published exam results found at this time.
+            </Text>
+          ) : (
+            recentResults.slice(0, 4).map((r, idx) => (
+              <View
+                key={r.markId}
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  paddingVertical: 10,
+                  borderBottomWidth: idx === Math.min(recentResults.length, 4) - 1 ? 0 : 1,
+                  borderBottomColor: '#f1f5f9',
+                }}
+              >
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#0f1f17' }}>
+                    {r.subject.name}
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: '#5a6b62', marginTop: 2 }}>
+                    {r.examName} • {r.subject.code}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#0a4b32' }}>
+                    {r.obtainedMarks}/{r.totalMarks}
+                  </Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#c48b28' }}>
+                    Grade {r.grade} ({r.gradePoint.toFixed(2)})
+                  </Text>
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+
+        {/* 6. Upcoming Exam Reminders */}
+        <View
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: 20,
+            padding: 16,
+            marginBottom: 14,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Calendar size={16} color="#0a4b32" />
+            <Text style={{ fontSize: 15.5, fontWeight: '800', color: '#0f1f17', marginLeft: 7 }}>
+              Upcoming Exam Reminders
+            </Text>
+          </View>
+          <Text style={{ fontSize: 11.5, color: '#5a6b62', marginTop: 2, marginBottom: 12 }}>
+            Smart countdown &amp; test announcements
+          </Text>
+
+          <View style={{ height: 1, backgroundColor: '#f1f5f9', marginBottom: 12 }} />
+
+          {upcomingExams.length === 0 ? (
+            <View style={{ alignItems: 'center', paddingVertical: 14 }}>
+              <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#0f1f17' }}>
+                No upcoming exams scheduled
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  color: '#5a6b62',
+                  textAlign: 'center',
+                  marginTop: 4,
+                  lineHeight: 17,
+                  paddingHorizontal: 12,
+                }}
+              >
+                Check your class diary for lecture notes and class updates.
+              </Text>
+            </View>
+          ) : (
+            upcomingExams.slice(0, 3).map((item) => (
               <View
                 key={item.id}
                 style={{
@@ -610,84 +954,15 @@ export default function StudentDashboard() {
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontWeight: '800',
                       color: item.isUrgent ? '#b45309' : '#0a4b32',
                     }}
                   >
                     {item.daysRemaining === 0 ? 'Today' : `${item.daysRemaining}d left`}
                   </Text>
-                  <Text style={{ fontSize: 10, color: '#5a6b62', marginTop: 2 }}>
+                  <Text style={{ fontSize: 10.5, color: '#5a6b62', marginTop: 2 }}>
                     {item.examDate}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {/* 4. Recent Published Results */}
-        <View
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: 18,
-            padding: 16,
-            marginBottom: 16,
-            borderWidth: 1,
-            borderColor: '#e2e8e4',
-          }}
-        >
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 12,
-            }}
-          >
-            <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f1f17' }}>
-              Recent Published Results
-            </Text>
-            <TouchableOpacity
-              onPress={() => router.push('/(student)/results')}
-              style={{ flexDirection: 'row', alignItems: 'center' }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#0a4b32' }}>View All</Text>
-              <ArrowRight size={13} color="#0a4b32" style={{ marginLeft: 3 }} />
-            </TouchableOpacity>
-          </View>
-
-          {recentResults.length === 0 ? (
-            <Text style={{ fontSize: 12, color: '#5a6b62', paddingVertical: 8 }}>
-              No published results for this semester yet.
-            </Text>
-          ) : (
-            recentResults.slice(0, 4).map((r) => (
-              <View
-                key={r.markId}
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  paddingVertical: 10,
-                  borderBottomWidth: 1,
-                  borderBottomColor: '#f1f5f9',
-                }}
-              >
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
-                    {r.subject.name}
-                  </Text>
-                  <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 2 }}>
-                    {r.examName} • {r.subject.code}
-                  </Text>
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#0a4b32' }}>
-                    {r.obtainedMarks}/{r.totalMarks}
-                  </Text>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#c48b28' }}>
-                    Grade {r.grade} ({r.gradePoint.toFixed(2)})
                   </Text>
                 </View>
               </View>
@@ -695,13 +970,13 @@ export default function StudentDashboard() {
           )}
         </View>
 
-        {/* 5. Recent Attendance Logs */}
+        {/* 7. Recent Attendance */}
         <View
           style={{
             backgroundColor: '#ffffff',
-            borderRadius: 18,
+            borderRadius: 20,
             padding: 16,
-            marginBottom: 16,
+            marginBottom: 14,
             borderWidth: 1,
             borderColor: '#e2e8e4',
           }}
@@ -714,24 +989,42 @@ export default function StudentDashboard() {
               marginBottom: 12,
             }}
           >
-            <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f1f17' }}>
-              Recent Attendance
-            </Text>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Clock size={16} color="#0a4b32" />
+                <Text style={{ fontSize: 15.5, fontWeight: '800', color: '#0f1f17', marginLeft: 7 }}>
+                  Recent Attendance
+                </Text>
+              </View>
+              <Text style={{ fontSize: 11.5, color: '#5a6b62', marginTop: 2 }}>
+                Latest class check-in entries
+              </Text>
+            </View>
+
             <TouchableOpacity
               onPress={() => router.push('/(student)/attendance')}
               style={{ flexDirection: 'row', alignItems: 'center' }}
             >
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#0a4b32' }}>History</Text>
+              <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0a4b32' }}>Full Log</Text>
               <ArrowRight size={13} color="#0a4b32" style={{ marginLeft: 3 }} />
             </TouchableOpacity>
           </View>
 
+          <View style={{ height: 1, backgroundColor: '#f1f5f9', marginBottom: 10 }} />
+
           {recentAttendance.length === 0 ? (
-            <Text style={{ fontSize: 12, color: '#5a6b62', paddingVertical: 8 }}>
-              No attendance sessions recorded recently.
+            <Text
+              style={{
+                fontSize: 12.5,
+                color: '#5a6b62',
+                textAlign: 'center',
+                paddingVertical: 18,
+              }}
+            >
+              No attendance records recorded yet.
             </Text>
           ) : (
-            recentAttendance.slice(0, 5).map((att) => {
+            recentAttendance.slice(0, 5).map((att, idx) => {
               const isPresent = att.status === 'PRESENT';
               return (
                 <View
@@ -741,15 +1034,15 @@ export default function StudentDashboard() {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     paddingVertical: 10,
-                    borderBottomWidth: 1,
+                    borderBottomWidth: idx === Math.min(recentAttendance.length, 5) - 1 ? 0 : 1,
                     borderBottomColor: '#f1f5f9',
                   }}
                 >
                   <View style={{ flex: 1, paddingRight: 10 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#0f1f17' }}>
                       {att.subject.name}
                     </Text>
-                    <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 2 }}>
+                    <Text style={{ fontSize: 11.5, color: '#5a6b62', marginTop: 2 }}>
                       {att.date?.split('T')[0]} • {att.sessionType}
                     </Text>
                   </View>
@@ -785,58 +1078,127 @@ export default function StudentDashboard() {
           )}
         </View>
 
-        {/* 6. Enrolled Subjects */}
-        {enrolledSubjects.length > 0 && (
-          <View
+        {/* 8. STUDENT QUICK ACCESS */}
+        <View
+          style={{
+            backgroundColor: '#f3f7f4',
+            borderRadius: 20,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
+          }}
+        >
+          <Text
             style={{
-              backgroundColor: '#ffffff',
-              borderRadius: 18,
-              padding: 16,
-              borderWidth: 1,
-              borderColor: '#e2e8e4',
+              fontSize: 12,
+              fontWeight: '800',
+              color: '#0a4b32',
+              letterSpacing: 0.6,
+              marginBottom: 12,
             }}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-              <Calendar size={16} color="#0a4b32" />
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f1f17', marginLeft: 6 }}>
-                Enrolled Subjects ({enrolledSubjects.length})
-              </Text>
+            STUDENT QUICK ACCESS
+          </Text>
+
+          <TouchableOpacity
+            onPress={() => router.push('/(student)/diary')}
+            activeOpacity={0.85}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: 14,
+              padding: 13,
+              marginBottom: 10,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                backgroundColor: '#ecfdf5',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 12,
+              }}
+            >
+              <BookOpen size={16} color="#0a4b32" />
             </View>
-            {enrolledSubjects.map((sub) => (
-              <View
-                key={sub.id}
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  paddingVertical: 9,
-                  borderBottomWidth: 1,
-                  borderBottomColor: '#f1f5f9',
-                }}
-              >
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
-                    {sub.name}
-                  </Text>
-                  <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 1 }}>
-                    Code: {sub.code}
-                  </Text>
-                </View>
-                <View
-                  style={{
-                    backgroundColor: '#f0f7f3',
-                    paddingHorizontal: 9,
-                    paddingVertical: 4,
-                    borderRadius: 8,
-                  }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0a4b32' }}>
-                    {sub.credit} Cr
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
+            <Text style={{ flex: 1, fontSize: 13.5, fontWeight: '700', color: '#0f1f17' }}>
+              Class Diary &amp; Lecture Notes
+            </Text>
+            <ArrowRight size={15} color="#5a6b62" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => router.push('/(student)/attendance')}
+            activeOpacity={0.85}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: 14,
+              padding: 13,
+              marginBottom: 10,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                backgroundColor: '#ecfdf5',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 12,
+              }}
+            >
+              <Clock size={16} color="#0a4b32" />
+            </View>
+            <Text style={{ flex: 1, fontSize: 13.5, fontWeight: '700', color: '#0f1f17' }}>
+              Subject-Wise Attendance Breakdown
+            </Text>
+            <ArrowRight size={15} color="#5a6b62" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => router.push('/(student)/results')}
+            activeOpacity={0.85}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: 14,
+              padding: 13,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                backgroundColor: '#fef8ec',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 12,
+              }}
+            >
+              <FileText size={16} color="#c48b28" />
+            </View>
+            <Text style={{ flex: 1, fontSize: 13.5, fontWeight: '700', color: '#0f1f17' }}>
+              Download Published Marksheets (PDF)
+            </Text>
+            <ArrowRight size={15} color="#5a6b62" />
+          </TouchableOpacity>
+        </View>
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
