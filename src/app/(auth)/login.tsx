@@ -14,6 +14,7 @@ import { router } from 'expo-router';
 import { useAuthStore } from '../../store/authStore';
 import { authService } from '../../services/authService';
 import { biometricService } from '../../services/biometricService';
+import { secureStorage } from '../../services/secureStorage';
 import {
   CustomAlertModal,
   formatAuthErrorMessage,
@@ -27,6 +28,7 @@ import {
   EyeOff,
   Sparkles,
   ArrowRight,
+  GraduationCap,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 
@@ -104,6 +106,12 @@ export default function LoginScreen() {
       const res = await authService.login({ email: cleanEmail, password: cleanPassword });
       const loggedUser = res.user;
       setUser(loggedUser);
+      if (hasBiometrics) {
+        await secureStorage.setBiometricCredentials({
+          email: cleanEmail,
+          password: cleanPassword,
+        });
+      }
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
       showPopup(
