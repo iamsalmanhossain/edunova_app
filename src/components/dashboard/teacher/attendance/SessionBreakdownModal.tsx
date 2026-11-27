@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { teacherApi } from '../../services/portalApis';
+import { teacherApi } from '@/services/portalApis';
 import {
   Calendar,
   CheckCircle2,
