@@ -12,8 +12,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { academicFeaturesService, teacherApi } from '../../services/portalApis';
-import { downloadPdfDirectly } from '../../utils/downloadPdf';
+import { academicFeaturesService, teacherApi } from '@/services/portalApis';
+import { downloadPdfDirectly } from '@/utils/downloadPdf';
 import {
   Award,
   Download,
