@@ -1,9 +1,11 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Modal, ActivityIndicator } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
 import { Colors } from '../../constants/brand';
 import { useAuthStore } from '../../store/authStore';
+import { commonService } from '../../services/commonService';
 import { Institute } from '../../types';
-import { Building2, Check, ChevronDown, Plus } from 'lucide-react-native';
+import { Building2, Check, AlertCircle } from 'lucide-react-native';
 
 interface InstitutePickerProps {
   visible: boolean;
@@ -11,10 +13,21 @@ interface InstitutePickerProps {
 }
 
 export const InstitutePickerModal: React.FC<InstitutePickerProps> = ({ visible, onClose }) => {
-  const { currentInstitute, availableInstitutes, setCurrentInstitute } = useAuthStore();
+  const { currentInstitute, setCurrentInstitute } = useAuthStore();
+
+  const {
+    data: institutes = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ['public-institutes'],
+    queryFn: () => commonService.getInstitutes(),
+    enabled: visible,
+  });
 
   const handleSelect = (inst: Institute) => {
-    setCurrentInstitute(inst);
+    void setCurrentInstitute(inst);
     onClose();
   };
 
@@ -47,7 +60,7 @@ export const InstitutePickerModal: React.FC<InstitutePickerProps> = ({ visible, 
             }}
           />
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
             <Building2 size={22} color={Colors.primary.deepForest} />
             <Text
               style={{
@@ -68,68 +81,106 @@ export const InstitutePickerModal: React.FC<InstitutePickerProps> = ({ visible, 
               marginBottom: 16,
             }}
           >
-            Switch between connected polytechnic colleges and institutions seamlessly.
+            Choose from registered polytechnic colleges and institutions.
           </Text>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            {(availableInstitutes || []).map((inst) => {
-              const isSelected = inst.id === currentInstitute.id;
-              return (
-                <TouchableOpacity
-                  key={inst.id}
-                  onPress={() => handleSelect(inst)}
-                  activeOpacity={0.7}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: 16,
-                    borderRadius: 14,
-                    marginBottom: 10,
-                    borderWidth: 1.5,
-                    borderColor: isSelected ? Colors.primary.deepForest : Colors.border.soft,
-                    backgroundColor: isSelected ? '#f0fdf4' : '#ffffff',
-                  }}
-                >
-                  <View style={{ flex: 1, paddingRight: 10 }}>
-                    <Text
-                      style={{
-                        fontSize: 15,
-                        fontWeight: '700',
-                        color: isSelected ? Colors.primary.deepForest : Colors.text.primary,
-                      }}
-                    >
-                      {inst.shortName} • {inst.name}
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        color: Colors.text.secondary,
-                        marginTop: 4,
-                      }}
-                    >
-                      Code: {inst.code} • {inst.departments?.length ?? 0} Accredited Depts
-                    </Text>
-                  </View>
-
-                  {isSelected && (
-                    <View
-                      style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 12,
-                        backgroundColor: Colors.primary.deepForest,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Check size={14} color="#ffffff" />
+          {isLoading ? (
+            <View style={{ paddingVertical: 30, alignItems: 'center' }}>
+              <ActivityIndicator size="small" color={Colors.primary.deepForest} />
+              <Text style={{ fontSize: 12, color: Colors.text.secondary, marginTop: 8 }}>
+                Loading institutes...
+              </Text>
+            </View>
+          ) : isError ? (
+            <View style={{ paddingVertical: 20, alignItems: 'center', gap: 8 }}>
+              <AlertCircle size={24} color="#dc2626" />
+              <Text style={{ fontSize: 12, color: '#991b1b' }}>
+                Unable to load institutes list.
+              </Text>
+              <TouchableOpacity
+                onPress={() => void refetch()}
+                style={{
+                  backgroundColor: '#fee2e2',
+                  paddingHorizontal: 14,
+                  paddingVertical: 7,
+                  borderRadius: 8,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#991b1b' }}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : institutes.length === 0 ? (
+            <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+              <Text style={{ fontSize: 13, color: Colors.text.secondary }}>
+                No institutes found.
+              </Text>
+            </View>
+          ) : (
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {institutes.map((inst) => {
+                const isSelected = inst.id === currentInstitute.id;
+                const badge = inst.shortName || inst.code;
+                return (
+                  <TouchableOpacity
+                    key={inst.id}
+                    onPress={() => handleSelect(inst)}
+                    activeOpacity={0.7}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: 16,
+                      borderRadius: 14,
+                      marginBottom: 10,
+                      borderWidth: 1.5,
+                      borderColor: isSelected ? Colors.primary.deepForest : Colors.border.soft,
+                      backgroundColor: isSelected ? '#f0fdf4' : '#ffffff',
+                    }}
+                  >
+                    <View style={{ flex: 1, paddingRight: 10 }}>
+                      <Text
+                        style={{
+                          fontSize: 15,
+                          fontWeight: '700',
+                          color: isSelected ? Colors.primary.deepForest : Colors.text.primary,
+                        }}
+                      >
+                        {badge ? `${badge} • ` : ''}
+                        {inst.name}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: Colors.text.secondary,
+                          marginTop: 4,
+                        }}
+                      >
+                        Code: {inst.code || '—'}
+                        {inst.departments?.length
+                          ? ` • ${inst.departments.length} Accredited Depts`
+                          : ''}
+                      </Text>
                     </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+
+                    {isSelected && (
+                      <View
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 12,
+                          backgroundColor: Colors.primary.deepForest,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Check size={14} color="#ffffff" />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
 
           <TouchableOpacity
             onPress={onClose}
