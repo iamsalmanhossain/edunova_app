@@ -130,25 +130,63 @@ export default function LoginScreen() {
   };
 
   const handleBiometricLogin = async () => {
+    const bioEnabled = await secureStorage.isBiometricEnabled();
+    const creds = await secureStorage.getBiometricCredentials();
+    const existingToken = await secureStorage.getAccessToken();
+
+    if (!bioEnabled && !existingToken) {
+      showPopup(
+        'Biometric Login Disabled',
+        'Please sign in with your email and password first, then enable Biometric Quick Login in Settings.'
+      );
+      return;
+    }
+
     const success = await biometricService.authenticate('Unlock bdEduNova Portal');
-    if (success) {
-      try {
-        const me = await authService.getMe();
-        if (me) {
-          setUser(me);
-          showPopup(
-            'Biometric Verified',
-            `Welcome back, ${me.name}!`,
-            'success',
-            () => navigateByRole(me.role)
-          );
+    if (!success) return;
+
+    setLoading(true);
+    try {
+      if (existingToken) {
+        try {
+          const me = await authService.getMe();
+          if (me) {
+            setUser(me);
+            showPopup(
+              'Biometric Verified',
+              `Welcome back, ${me.name}!`,
+              'success',
+              () => navigateByRole(me.role)
+            );
+            return;
+          }
+        } catch {
+          // Existing token expired; fall through to saved biometric credentials
         }
-      } catch {
-        showPopup(
-          'Session Expired',
-          'Biometric verification succeeded, but your saved session has expired. Please sign in with your password.'
-        );
       }
+
+      if (creds) {
+        const res = await authService.login(creds);
+        const loggedUser = res.user;
+        setUser(loggedUser);
+        showPopup(
+          'Biometric Verified',
+          `Welcome back, ${loggedUser.name}!`,
+          'success',
+          () => navigateByRole(loggedUser.role)
+        );
+        return;
+      }
+
+      showPopup(
+        'Session Expired',
+        'Please sign in with your email and password once to save your credentials for Biometric Quick Login.'
+      );
+    } catch (err: unknown) {
+      const formatted = formatAuthErrorMessage(err);
+      showPopup(formatted.title, formatted.message, 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -162,16 +200,49 @@ export default function LoginScreen() {
           contentContainerStyle={{
             flexGrow: 1,
             justifyContent: 'center',
-            paddingHorizontal: 16,
+            width: '91%',
+            maxWidth: 440,
+            alignSelf: 'center',
             paddingVertical: 24,
           }}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Welcome Back Header */}
-          <View style={{ alignItems: 'center', marginBottom: 20 }}>
+          {/* bdEduNova Brand Logo + Name */}
+          <View style={{ alignItems: 'center', marginBottom: 18 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#f3f8f5',
+                borderWidth: 1,
+                borderColor: '#dce8e1',
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 16,
+                marginBottom: 14,
+              }}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  backgroundColor: '#0a4b32',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 9,
+                }}
+              >
+                <GraduationCap size={19} color="#c48b28" />
+              </View>
+              <Text style={{ fontSize: 19, fontWeight: '900', color: '#0f1f17' }}>
+                bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+              </Text>
+            </View>
+
             <Text
               style={{
-                fontSize: 26,
+                fontSize: 25,
                 fontWeight: '900',
                 color: '#0f1f17',
                 letterSpacing: -0.5,
@@ -181,12 +252,12 @@ export default function LoginScreen() {
             </Text>
             <Text
               style={{
-                fontSize: 13,
+                fontSize: 12.5,
                 color: '#5a6b62',
                 marginTop: 6,
                 textAlign: 'center',
-                lineHeight: 19,
-                paddingHorizontal: 8,
+                lineHeight: 18,
+                paddingHorizontal: 6,
               }}
             >
               Sign in to your account to access student records, shift routines, marks, and
