@@ -4,9 +4,9 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../store/authStore';
 import { Colors } from '../../constants/brand';
 import { InstitutePickerModal } from '../../components/ui/InstitutePickerModal';
@@ -40,8 +40,16 @@ export default function TeacherProfile() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background.canvas }}>
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
+    <SafeAreaView edges={[]} style={{ flex: 1, backgroundColor: Colors.background.canvas }}>
+      <ScrollView
+        contentContainerStyle={{
+          width: '97%',
+          maxWidth: 720,
+          alignSelf: 'center',
+          paddingTop: 12,
+          paddingBottom: 32,
+        }}
+      >
         {/* Faculty ID Card */}
         <View
           style={{
