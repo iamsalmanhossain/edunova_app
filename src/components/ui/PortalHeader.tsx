@@ -103,3 +103,109 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
           </View>
           <View>
             <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f1f17' }}>
+              bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+            </Text>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62' }}>
+              {portalLabel} • {todayLabel}
+            </Text>
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <TouchableOpacity
+            onPress={() => {
+              setNotifOpen(true);
+              void refetchNotifs();
+            }}
+            activeOpacity={0.85}
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 14,
+              backgroundColor: '#ffffff',
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative',
+            }}
+          >
+            <Bell size={20} color="#0a4b32" />
+            {unreadCount > 0 && (
+              <View
+                style={{
+                  position: 'absolute',
+                  top: -4,
+                  right: -4,
+                  minWidth: 18,
+                  height: 18,
+                  borderRadius: 9,
+                  backgroundColor: '#dc2626',
+                  borderWidth: 1.5,
+                  borderColor: '#ffffff',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 4,
+                }}
+              >
+                <Text style={{ fontSize: 10, fontWeight: '900', color: '#ffffff' }}>
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => router.push(profileRoute)}
+            activeOpacity={0.85}
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 21,
+              backgroundColor: '#ecfdf5',
+              borderWidth: 1.5,
+              borderColor: '#cce5d8',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            {user?.avatarUrl ? (
+              <Image
+                source={{ uri: user.avatarUrl }}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
+              />
+            ) : (
+              <UserIcon size={20} color="#0a4b32" />
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <NotificationModal
+        visible={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        notifications={notifications}
+        unreadCount={unreadCount}
+        loading={loadingNotifs}
+        onMarkAsRead={(id) => markReadMutation.mutate(id)}
+        onNotificationPress={(item) => {
+          setNotifOpen(false);
+          if (item.type === 'RESULT_PUBLISHED') {
+            router.push(resultsRoute);
+          } else if (
+            item.type === 'LECTURE_NOTE_ADDED' ||
+            item.type === 'DIARY_ENTRY_ADDED' ||
+            item.type === 'EXAM_ANNOUNCED'
+          ) {
+            router.push(diaryRoute);
+          }
+        }}
+        onMarkAllRead={() => markAllReadMutation.mutate()}
+        onDelete={(id) => deleteNotifMutation.mutate(id)}
+        markingAll={markAllReadMutation.isPending}
+      />
+    </>
+  );
+};
