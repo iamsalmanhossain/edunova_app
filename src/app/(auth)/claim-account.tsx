@@ -68,7 +68,14 @@ export default function ClaimAccountScreen() {
       style={{ flex: 1, backgroundColor: '#fcfdfc' }}
     >
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, padding: 22, paddingTop: 40 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          width: '91%',
+          maxWidth: 440,
+          alignSelf: 'center',
+          paddingTop: 40,
+          paddingBottom: 32,
+        }}
         keyboardShouldPersistTaps="handled"
       >
         <TouchableOpacity
