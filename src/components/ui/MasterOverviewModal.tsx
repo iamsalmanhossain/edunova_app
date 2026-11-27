@@ -448,3 +448,228 @@ export const MasterOverviewModal: React.FC<MasterOverviewModalProps> = ({
                         >
                           {row.studentName}
                         </Text>
+                        <Text style={{ width: 52, fontSize: 11.5, fontWeight: '700', color: '#047857', textAlign: 'center' }}>
+                          {row.theoryPresent}
+                        </Text>
+                        <Text style={{ width: 52, fontSize: 11.5, fontWeight: '700', color: '#dc2626', textAlign: 'center' }}>
+                          {row.theoryAbsent}
+                        </Text>
+                        <Text style={{ width: 52, fontSize: 11.5, fontWeight: '800', color: '#0f1f17', textAlign: 'center' }}>
+                          {Math.round(row.theoryAttdPct)}%
+                        </Text>
+                        <Text style={{ width: 52, fontSize: 11.5, fontWeight: '700', color: '#047857', textAlign: 'center' }}>
+                          {row.practicalPresent}
+                        </Text>
+                        <Text style={{ width: 52, fontSize: 11.5, fontWeight: '700', color: '#dc2626', textAlign: 'center' }}>
+                          {row.practicalAbsent}
+                        </Text>
+                        <Text style={{ width: 52, fontSize: 11.5, fontWeight: '800', color: '#0f1f17', textAlign: 'center' }}>
+                          {Math.round(row.practicalAttdPct)}%
+                        </Text>
+                        <Text style={{ width: 62, fontSize: 11.5, fontWeight: '800', color: '#b45309', textAlign: 'center' }}>
+                          {Math.round(row.overallPercentage)}%
+                        </Text>
+                        <Text style={{ width: 52, fontSize: 11.5, fontWeight: '900', color: '#0a4b32', textAlign: 'center' }}>
+                          {row.overallGrade || '—'}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
+              )}
+            </View>
+          </ScrollView>
+
+          {/* Footer */}
+          <View
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+              borderTopWidth: 1,
+              borderTopColor: '#e2e8e4',
+              backgroundColor: '#f8faf9',
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <Text style={{ fontSize: 11, color: '#475569', flex: 1 }}>
+              Institute: <Text style={{ fontWeight: '800', color: '#0f1f17' }}>{instituteName}</Text> • Dept:{' '}
+              <Text style={{ fontWeight: '800', color: '#0f1f17' }}>{departmentName}</Text>
+            </Text>
+
+            <TouchableOpacity
+              onPress={onClose}
+              style={{
+                flexShrink: 0,
+                backgroundColor: '#ffffff',
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 10,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f1f17' }}>
+                Close Window
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+
+      {/* Semester Picker Sub-Modal */}
+      <Modal
+        visible={semesterPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSemesterPickerOpen(false)}
+      >
+        <Pressable
+          onPress={() => setSemesterPickerOpen(false)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 31, 23, 0.5)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 20,
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              width: '100%',
+              maxWidth: 340,
+              backgroundColor: '#ffffff',
+              borderRadius: 20,
+              padding: 16,
+            }}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '900', color: '#0f1f17', marginBottom: 12 }}>
+              Select Semester
+            </Text>
+            {[1, 2, 3, 4, 5, 6, 7].map((sem) => {
+              const active = sem === selectedSemester;
+              return (
+                <TouchableOpacity
+                  key={sem}
+                  onPress={() => {
+                    setSelectedSemester(sem);
+                    setSemesterPickerOpen(false);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: 11,
+                    paddingHorizontal: 12,
+                    borderRadius: 10,
+                    backgroundColor: active ? '#ecfdf5' : '#ffffff',
+                    borderWidth: 1,
+                    borderColor: active ? '#0a4b32' : '#e2e8e4',
+                    marginBottom: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '700',
+                      color: active ? '#0a4b32' : '#0f1f17',
+                    }}
+                  >
+                    {getOrdinal(sem)} Semester
+                  </Text>
+                  {active && <Check size={16} color="#0a4b32" />}
+                </TouchableOpacity>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Subject Picker Sub-Modal */}
+      <Modal
+        visible={subjectPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSubjectPickerOpen(false)}
+      >
+        <Pressable
+          onPress={() => setSubjectPickerOpen(false)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 31, 23, 0.5)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 20,
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              width: '100%',
+              maxWidth: 380,
+              maxHeight: '70%',
+              backgroundColor: '#ffffff',
+              borderRadius: 20,
+              padding: 16,
+            }}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '900', color: '#0f1f17', marginBottom: 12 }}>
+              Select Subject ({getOrdinal(selectedSemester)} Sem)
+            </Text>
+            {subjects.length === 0 ? (
+              <Text style={{ fontSize: 12, color: '#5a6b62', textAlign: 'center', padding: 16 }}>
+                No subjects available in this semester.
+              </Text>
+            ) : (
+              <ScrollView
+            style={{ flexShrink: 1 }}
+            contentContainerStyle={{ flexGrow: 1 }}
+            showsVerticalScrollIndicator
+            nestedScrollEnabled
+          >
+                {subjects.map((sub) => {
+                  const active = sub.id === selectedSubjectId;
+                  return (
+                    <TouchableOpacity
+                      key={sub.id}
+                      onPress={() => {
+                        setSelectedSubjectId(sub.id);
+                        setSubjectPickerOpen(false);
+                      }}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingVertical: 11,
+                        paddingHorizontal: 12,
+                        borderRadius: 10,
+                        backgroundColor: active ? '#ecfdf5' : '#ffffff',
+                        borderWidth: 1,
+                        borderColor: active ? '#0a4b32' : '#e2e8e4',
+                        marginBottom: 8,
+                        gap: 8,
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: '#0a4b32' }}>
+                          {sub.code}
+                        </Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
+                          {sub.name}
+                        </Text>
+                      </View>
+                      {active && <Check size={16} color="#0a4b32" />}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </Modal>
+  );
+};
