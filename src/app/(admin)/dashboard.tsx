@@ -5,11 +5,11 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  SafeAreaView,
   ActivityIndicator,
   Alert,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { CustomAlertModal } from '../../components/ui/CustomAlertModal';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '../../services/portalApis';
@@ -75,7 +75,13 @@ export default function AdminDashboard() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#fcfdfc' }}>
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 36 }}
+        contentContainerStyle={{
+          width: '97%',
+          maxWidth: 720,
+          alignSelf: 'center',
+          paddingTop: 12,
+          paddingBottom: 36,
+        }}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
