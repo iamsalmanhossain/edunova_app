@@ -10,8 +10,8 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { Upload, FileText, Image as ImageIcon, Trash2, CheckCircle2 } from 'lucide-react-native';
-import { commonService } from '../../services/commonService';
-import { UploadResponse } from '../../types';
+import { commonService } from '@/services/commonService';
+import { UploadResponse } from '@/types';
 
 export type UploadAcceptType = 'image' | 'pdf' | 'all';
 
