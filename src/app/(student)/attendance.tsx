@@ -5,22 +5,61 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  SafeAreaView,
-  ActivityIndicator,
+  Modal,
+  Pressable,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { studentApi } from '../../services/portalApis';
+import { StudentAttendanceSkeleton } from '../../components/ui/Skeleton';
+import { Pagination } from '../../components/ui/Pagination';
 import {
   BarChart3,
   Clock,
   AlertCircle,
   ShieldCheck,
+  ShieldAlert,
   CheckCircle2,
   XCircle,
+  BookOpen,
+  Calendar,
+  ChevronRight,
+  ChevronDown,
+  Check,
+  RotateCcw,
+  Sparkles,
+  Filter,
 } from 'lucide-react-native';
+
+const HISTORY_PAGE_SIZE = 15;
+
+function formatDateLabel(rawDate?: string): string {
+  if (!rawDate) return '—';
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) return rawDate.split('T')[0];
+  return parsed.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+function getOrdinal(n: number): string {
+  const j = n % 10;
+  const k = n % 100;
+  if (j === 1 && k !== 11) return `${n}st`;
+  if (j === 2 && k !== 12) return `${n}nd`;
+  if (j === 3 && k !== 13) return `${n}rd`;
+  return `${n}th`;
+}
 
 export default function StudentAttendance() {
   const [activeTab, setActiveTab] = useState<'stats' | 'history'>('stats');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'THEORY' | 'PRACTICAL'>('ALL');
+  const [subjectFilter, setSubjectFilter] = useState<string | undefined>(undefined);
+  const [subjectDropdownOpen, setSubjectDropdownOpen] = useState(false);
+  const [page, setPage] = useState(1);
 
   const {
     data: stats,
