@@ -223,3 +223,228 @@ export const MasterOverviewModal: React.FC<MasterOverviewModalProps> = ({
             <View
               style={{
                 padding: 16,
+                backgroundColor: '#f8faf9',
+                borderBottomWidth: 1,
+                borderBottomColor: '#edf2ef',
+                gap: 10,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ width: 72, fontSize: 12, fontWeight: '700', color: '#475569' }}>
+                  Semester:
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setSemesterPickerOpen(true)}
+                  activeOpacity={0.85}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: '#ffffff',
+                    borderWidth: 1,
+                    borderColor: '#0a4b32',
+                    borderRadius: 11,
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f1f17' }}>
+                    {getOrdinal(selectedSemester)} Semester
+                  </Text>
+                  <ChevronDown size={15} color="#0a4b32" />
+                </TouchableOpacity>
+              </View>
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ width: 72, fontSize: 12, fontWeight: '700', color: '#475569' }}>
+                  Subject:
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setSubjectPickerOpen(true)}
+                  activeOpacity={0.85}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: '#ffffff',
+                    borderWidth: 1,
+                    borderColor: '#dce3df',
+                    borderRadius: 11,
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                  }}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17', flex: 1 }}
+                  >
+                    {loadingSubjects
+                      ? 'Loading subjects...'
+                      : selectedSubject
+                        ? `${selectedSubject.code} - ${selectedSubject.name}`
+                        : 'No subjects in this semester'}
+                  </Text>
+                  <ChevronDown size={15} color="#5a6b62" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* 4-Metric Summary Strip */}
+            <View
+              style={{
+                padding: 14,
+                backgroundColor: '#f3f7f5',
+                borderBottomWidth: 1,
+                borderBottomColor: '#e2e8e4',
+                gap: 10,
+              }}
+            >
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Calendar size={16} color="#0a4b32" />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', color: '#5a6b62' }}>
+                      Classes Held (T | P)
+                    </Text>
+                    <Text numberOfLines={1} style={{ fontSize: 12.5, fontWeight: '900', color: '#0f1f17' }}>
+                      {masterData?.totalClassesHeld ?? 0} ({masterData?.theoryClassesHeld ?? 0} T |{' '}
+                      {masterData?.practicalClassesHeld ?? 0} P)
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Users size={16} color="#047857" />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', color: '#5a6b62' }}>
+                      Class Avg Attendance
+                    </Text>
+                    <Text numberOfLines={1} style={{ fontSize: 12.5, fontWeight: '900', color: '#047857' }}>
+                      {Math.round(masterData?.classAvgAttendance ?? 0)}%
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <BarChart3 size={16} color="#b45309" />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', color: '#5a6b62' }}>
+                      Class Avg Score
+                    </Text>
+                    <Text numberOfLines={1} style={{ fontSize: 12.5, fontWeight: '900', color: '#b45309' }}>
+                      {Math.round(masterData?.classAvgMarksPct ?? 0)}%
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <GraduationCap size={16} color="#0a4b32" />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', color: '#5a6b62' }}>
+                      Total Evaluated
+                    </Text>
+                    <Text numberOfLines={1} style={{ fontSize: 12.5, fontWeight: '900', color: '#0f1f17' }}>
+                      {students.length} Students
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* Preview Table */}
+            <View style={{ padding: 14 }}>
+              {loadingMaster ? (
+                <View style={{ paddingVertical: 30, alignItems: 'center' }}>
+                  <ActivityIndicator size="small" color="#0a4b32" />
+                  <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 8 }}>
+                    Loading master overview...
+                  </Text>
+                </View>
+              ) : isMasterError ? (
+                <Text style={{ fontSize: 12, color: '#dc2626', textAlign: 'center', padding: 20 }}>
+                  {masterError instanceof Error
+                    ? masterError.message
+                    : 'Unable to load subject overview.'}
+                </Text>
+              ) : students.length === 0 ? (
+                <Text style={{ fontSize: 12.5, color: '#5a6b62', textAlign: 'center', padding: 24 }}>
+                  No student records found for this subject yet.
+                </Text>
+              ) : (
+                <ScrollView horizontal showsHorizontalScrollIndicator nestedScrollEnabled>
+                  <View
+                    style={{
+                      borderWidth: 1,
+                      borderColor: '#e2e8e4',
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {/* Table Header */}
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        backgroundColor: '#0a4b32',
+                        paddingVertical: 10,
+                        paddingHorizontal: 10,
+                      }}
+                    >
+                      <Text style={{ width: 68, fontSize: 11, fontWeight: '800', color: '#ffffff' }}>
+                        Roll
+                      </Text>
+                      <Text style={{ width: 150, fontSize: 11, fontWeight: '800', color: '#ffffff' }}>
+                        Student Name
+                      </Text>
+                      <Text style={{ width: 52, fontSize: 11, fontWeight: '800', color: '#a7f3d0', textAlign: 'center' }}>
+                        T.Pres
+                      </Text>
+                      <Text style={{ width: 52, fontSize: 11, fontWeight: '800', color: '#fda4af', textAlign: 'center' }}>
+                        T.Abs
+                      </Text>
+                      <Text style={{ width: 52, fontSize: 11, fontWeight: '800', color: '#ffffff', textAlign: 'center' }}>
+                        T.%
+                      </Text>
+                      <Text style={{ width: 52, fontSize: 11, fontWeight: '800', color: '#a7f3d0', textAlign: 'center' }}>
+                        P.Pres
+                      </Text>
+                      <Text style={{ width: 52, fontSize: 11, fontWeight: '800', color: '#fda4af', textAlign: 'center' }}>
+                        P.Abs
+                      </Text>
+                      <Text style={{ width: 52, fontSize: 11, fontWeight: '800', color: '#ffffff', textAlign: 'center' }}>
+                        P.%
+                      </Text>
+                      <Text style={{ width: 62, fontSize: 11, fontWeight: '800', color: '#fde68a', textAlign: 'center' }}>
+                        Marks %
+                      </Text>
+                      <Text style={{ width: 52, fontSize: 11, fontWeight: '800', color: '#fde68a', textAlign: 'center' }}>
+                        Grade
+                      </Text>
+                    </View>
+
+                    {/* Table Rows */}
+                    {students.map((row, idx) => (
+                      <View
+                        key={row.studentId || idx}
+                        style={{
+                          flexDirection: 'row',
+                          paddingVertical: 9,
+                          paddingHorizontal: 10,
+                          backgroundColor: idx % 2 === 0 ? '#ffffff' : '#f8faf9',
+                          borderTopWidth: 1,
+                          borderTopColor: '#edf2ef',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ width: 68, fontSize: 11.5, fontWeight: '700', color: '#0f1f17' }}>
+                          {row.rollNo}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{ width: 150, fontSize: 12, fontWeight: '700', color: '#0f1f17', paddingRight: 6 }}
+                        >
+                          {row.studentName}
+                        </Text>
