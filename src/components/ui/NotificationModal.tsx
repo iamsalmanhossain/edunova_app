@@ -183,3 +183,188 @@ export function NotificationModal({
                       flexDirection: 'row',
                       alignItems: 'center',
                       backgroundColor: '#f0f7f3',
+                      paddingHorizontal: 9,
+                      paddingVertical: 5,
+                      borderRadius: 8,
+                    }}
+                  >
+                    {markingAll ? (
+                      <ActivityIndicator size="small" color="#0a4b32" />
+                    ) : (
+                      <>
+                        <CheckCheck size={13} color="#0a4b32" />
+                        <Text
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: '800',
+                            color: '#0a4b32',
+                            marginLeft: 4,
+                          }}
+                        >
+                          Read All
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                  onPress={onClose}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    backgroundColor: '#f4f6f5',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <X size={14} color="#0f1f17" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Body */}
+            <ScrollView contentContainerStyle={{ padding: 12 }} bounces={false}>
+              {loading ? (
+                <View style={{ gap: 8 }}>
+                  {[0, 1, 2].map((i) => (
+                    <View
+                      key={i}
+                      style={{
+                        padding: 12,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: '#eef2ef',
+                        gap: 7,
+                      }}
+                    >
+                      <Skeleton width="60%" height={13} borderRadius={6} />
+                      <Skeleton width="95%" height={11} borderRadius={6} />
+                      <Skeleton width="40%" height={9} borderRadius={6} />
+                    </View>
+                  ))}
+                </View>
+              ) : notifications.length === 0 ? (
+                <View style={{ alignItems: 'center', paddingVertical: 30 }}>
+                  <View
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 24,
+                      backgroundColor: '#f0f7f3',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: 10,
+                    }}
+                  >
+                    <Bell size={22} color="#0a4b32" />
+                  </View>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f1f17' }}>
+                    No Notifications Yet
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: '#5a6b62',
+                      textAlign: 'center',
+                      marginTop: 4,
+                      paddingHorizontal: 18,
+                    }}
+                  >
+                    Result publications, class diary updates, and exam alerts will appear here.
+                  </Text>
+                </View>
+              ) : (
+                notifications.map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      if (!item.isRead) onMarkAsRead(item.id);
+                      if (onNotificationPress) onNotificationPress(item);
+                    }}
+                    style={{
+                      backgroundColor: item.isRead ? '#ffffff' : '#f0f7f3',
+                      borderRadius: 12,
+                      padding: 11,
+                      marginBottom: 8,
+                      borderWidth: 1,
+                      borderColor: item.isRead ? '#e2e8e4' : '#a7f3d0',
+                      flexDirection: 'row',
+                      alignItems: 'flex-start',
+                      gap: 9,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9,
+                        backgroundColor: item.isRead ? '#f4f6f5' : '#ffffff',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginTop: 1,
+                      }}
+                    >
+                      <NotificationTypeIcon type={item.type} />
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        {!item.isRead && (
+                          <View
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: 3,
+                              backgroundColor: '#0a4b32',
+                            }}
+                          />
+                        )}
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontSize: 13,
+                            fontWeight: item.isRead ? '700' : '800',
+                            color: '#0f1f17',
+                            flex: 1,
+                          }}
+                        >
+                          {item.title}
+                        </Text>
+                      </View>
+
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          color: '#3c4e45',
+                          marginTop: 2,
+                          lineHeight: 16,
+                        }}
+                      >
+                        {item.message}
+                      </Text>
+
+                      <Text style={{ fontSize: 10, color: '#7b8b84', marginTop: 4 }}>
+                        {item.senderName} • {item.createdAt?.split('T')[0]}
+                      </Text>
+                    </View>
+
+                    <TouchableOpacity
+                      onPress={() => onDelete(item.id)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      style={{ padding: 3 }}
+                    >
+                      <Trash2 size={13} color="#94a3b8" />
+                    </TouchableOpacity>
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+          </Animated.View>
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </Modal>
+  );
+}
