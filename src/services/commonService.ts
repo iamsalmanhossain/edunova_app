@@ -43,11 +43,38 @@ export const commonService = {
       items = raw;
       unreadCount = items.filter((n) => !n.isRead).length;
     } else if (raw && typeof raw === 'object') {
-      items = raw.data || raw.notifications || [];
-      unreadCount =
-        typeof raw.unreadCount === 'number'
-          ? raw.unreadCount
-          : items.filter((n) => !n.isRead).length;
+      const obj = raw as {
+        data?:
+          | AcademicNotification[]
+          | {
+              data?: AcademicNotification[];
+              notifications?: AcademicNotification[];
+              unreadCount?: number;
+            };
+        notifications?: AcademicNotification[];
+        unreadCount?: number;
+      };
+      if (Array.isArray(obj.data)) {
+        items = obj.data;
+        unreadCount =
+          typeof obj.unreadCount === 'number'
+            ? obj.unreadCount
+            : items.filter((n) => !n.isRead).length;
+      } else if (obj.data && typeof obj.data === 'object') {
+        items = obj.data.data || obj.data.notifications || [];
+        unreadCount =
+          typeof obj.data.unreadCount === 'number'
+            ? obj.data.unreadCount
+            : typeof obj.unreadCount === 'number'
+              ? obj.unreadCount
+              : items.filter((n) => !n.isRead).length;
+      } else {
+        items = obj.notifications || [];
+        unreadCount =
+          typeof obj.unreadCount === 'number'
+            ? obj.unreadCount
+            : items.filter((n) => !n.isRead).length;
+      }
     }
 
     return { items, unreadCount };
@@ -55,13 +82,28 @@ export const commonService = {
 
   async getUnreadCount(): Promise<number> {
     try {
-      const res = await apiClient.get<number | { unreadCount?: number; count?: number }>(
-        '/dashboard/notifications/unread-count'
-      );
-      const raw = res.data;
+      const res = await apiClient.get<
+        | number
+        | {
+            unreadCount?: number;
+            count?: number;
+            data?: number | { unreadCount?: number; count?: number };
+          }
+      >('/dashboard/notifications/unread-count');
+      const raw = res.data as unknown;
       if (typeof raw === 'number') return raw;
       if (raw && typeof raw === 'object') {
-        return raw.unreadCount ?? raw.count ?? 0;
+        const obj = raw as {
+          unreadCount?: number;
+          count?: number;
+          data?: number | { unreadCount?: number; count?: number };
+        };
+        if (typeof obj.unreadCount === 'number') return obj.unreadCount;
+        if (typeof obj.count === 'number') return obj.count;
+        if (typeof obj.data === 'number') return obj.data;
+        if (obj.data && typeof obj.data === 'object') {
+          return obj.data.unreadCount ?? obj.data.count ?? 0;
+        }
       }
       return 0;
     } catch {
@@ -92,19 +134,119 @@ export const commonService = {
 
   // B. User Profile (/users/profile)
   async getMyProfile(): Promise<UserProfile> {
-    const res = await apiClient.get<UserProfile>('/users/profile');
-    return res.data!;
+    const res = await apiClient.get<UserProfile | { data?: UserProfile }>('/users/profile');
+    const raw = res.data as unknown;
+    if (
+      raw &&
+      typeof raw === 'object' &&
+      'data' in raw &&
+      (raw as { data?: UserProfile }).data &&
+      !('email' in raw)
+    ) {
+      return (raw as { data: UserProfile }).data;
+    }
+    return raw as UserProfile;
   },
 
   async updateMyProfile(payload: UpdateUserProfilePayload): Promise<UserProfile> {
-    const res = await apiClient.patch<UserProfile>('/users/profile', payload);
-    return res.data!;
+    const res = await apiClient.patch<UserProfile | { data?: UserProfile }>(
+      '/users/profile',
+      payload
+    );
+    const raw = res.data as unknown;
+    if (
+      raw &&
+      typeof raw === 'object' &&
+      'data' in raw &&
+      (raw as { data?: UserProfile }).data &&
+      !('email' in raw)
+    ) {
+      return (raw as { data: UserProfile }).data;
+    }
+    return raw as UserProfile;
   },
 
-  // C. File / Media Upload (/uploader)
+  // C. File / Media Upload (/uploader/upload)
   async uploadFile(formData: FormData): Promise<UploadResponse> {
-    const res = await apiClient.post<UploadResponse>('/uploader/upload', formData);
-    return res.data!;
+    const token = await secureStorage.getAccessToken();
+    const targetUrl = `${API_BASE_URL.replace(/\/+$/, '')}/uploader/upload`;
+
+    const json = await new Promise<Record<string, unknown>>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', targetUrl);
+      xhr.setRequestHeader('Accept', 'application/json');
+      if (token) {
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      }
+
+      xhr.onload = () => {
+        try {
+          const parsed = JSON.parse(xhr.responseText || '{}') as Record<string, unknown>;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(parsed);
+          } else {
+            const msg = Array.isArray(parsed.message)
+              ? parsed.message.join(', ')
+              : (parsed.message as string) || `Upload failed with status ${xhr.status}`;
+            reject(new Error(msg));
+          }
+        } catch {
+          reject(new Error(`Upload failed with status ${xhr.status}`));
+        }
+      };
+
+      xhr.onerror = () => {
+        reject(new Error('Network error while uploading file. Please check your connection.'));
+      };
+
+      xhr.ontimeout = () => {
+        reject(new Error('File upload timed out. Please try again.'));
+      };
+
+      xhr.timeout = 60000;
+      xhr.send(formData);
+    });
+
+    const raw = (json.data ?? json) as Record<string, unknown>;
+    const nested =
+      raw && typeof raw === 'object' && 'data' in raw && raw.data && !('url' in raw)
+        ? (raw.data as UploadResponse)
+        : (raw as unknown as UploadResponse);
+
+    return {
+      ...nested,
+      url: nested?.secureUrl || nested?.url,
+    };
+  },
+
+  async uploadAsset(asset: {
+    uri: string;
+    name?: string;
+    mimeType?: string;
+    file?: File | Blob;
+  }): Promise<UploadResponse> {
+    const formData = new FormData();
+    const fallbackName = asset.name || asset.uri.split('/').pop() || `upload-${Date.now()}.jpg`;
+    const mimeType =
+      asset.mimeType ||
+      (fallbackName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+
+    if (Platform.OS === 'web') {
+      if (asset.file) {
+        formData.append('file', asset.file, fallbackName);
+      } else {
+        const blob = await fetch(asset.uri).then((r) => r.blob());
+        formData.append('file', blob, fallbackName);
+      }
+    } else {
+      formData.append('file', {
+        uri: asset.uri,
+        name: fallbackName,
+        type: mimeType,
+      } as unknown as Blob);
+    }
+
+    return this.uploadFile(formData);
   },
 
   // D. Institutes & Departments (Public)
