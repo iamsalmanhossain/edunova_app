@@ -15,15 +15,39 @@ export const Skeleton: React.FC<SkeletonProps> = ({
   borderRadius = 8,
   style,
 }) => {
+  const pulseAnim = useRef(new Animated.Value(0.45)).current;
+  const useNativeDriver = Platform.OS !== 'web';
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 0.95,
+          duration: 850,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.45,
+          duration: 850,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, []);
+
   return (
-    <View
+    <Animated.View
       style={[
         {
           height,
-          width: width as any,
+          width: width as number | '100%',
           borderRadius,
-          backgroundColor: '#e5ece8',
-          opacity: 0.8,
+          backgroundColor: '#e2ebe6',
+          opacity: pulseAnim,
         },
         style,
       ]}
