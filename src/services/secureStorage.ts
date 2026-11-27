@@ -7,6 +7,7 @@ const STORAGE_KEYS = {
   USER_ROLE: 'edunova_user_role',
   USER: 'edunova_user',
   BIOMETRIC_ENABLED: 'edunova_biometric_enabled',
+  BIOMETRIC_CREDENTIALS: 'edunova_biometric_credentials',
   SELECTED_INSTITUTE_ID: 'edunova_institute_id',
 } as const;
 
@@ -85,6 +86,28 @@ export const secureStorage = {
 
   async setBiometricEnabled(enabled: boolean): Promise<void> {
     return this.setItem(STORAGE_KEYS.BIOMETRIC_ENABLED, enabled ? 'true' : 'false');
+  },
+
+  async getBiometricCredentials(): Promise<{ email: string; password: string } | null> {
+    const raw = await this.getItem(STORAGE_KEYS.BIOMETRIC_CREDENTIALS);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as { email?: string; password?: string };
+      if (parsed?.email && parsed?.password) {
+        return { email: parsed.email, password: parsed.password };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  },
+
+  async setBiometricCredentials(creds: { email: string; password: string }): Promise<void> {
+    return this.setItem(STORAGE_KEYS.BIOMETRIC_CREDENTIALS, JSON.stringify(creds));
+  },
+
+  async clearBiometricCredentials(): Promise<void> {
+    return this.deleteItem(STORAGE_KEYS.BIOMETRIC_CREDENTIALS);
   },
 
   async getSelectedInstituteId(): Promise<string | null> {
