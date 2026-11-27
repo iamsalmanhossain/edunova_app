@@ -1,32 +1,57 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  SafeAreaView,
-  ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
-import { teacherApi } from '../../services/portalApis';
+import { router } from 'expo-router';
+import { academicFeaturesService, teacherApi } from '../../services/portalApis';
 import { useAuthStore } from '../../store/authStore';
+import { TeacherDashboardSkeleton } from '../../components/ui/Skeleton';
+import { MasterOverviewModal } from '../../components/ui/MasterOverviewModal';
 import {
   BookOpen,
   Users,
   CheckCircle2,
   ClipboardList,
-  Sparkles,
   Calendar,
-  CheckSquare,
   ArrowRight,
-  Plus,
   AlertTriangle,
+  AlertCircle,
+  Sun,
+  Moon,
+  Clock,
+  FileText,
+  ChevronRight,
+  Award,
+  Settings,
 } from 'lucide-react-native';
-import { router } from 'expo-router';
+
+function getTimeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function formatExamDate(raw?: string): string {
+  if (!raw) return 'TBD';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw.split('T')[0];
+  return d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
 export default function TeacherDashboard() {
-  const { user, currentInstitute, activeShift, setActiveShift } = useAuthStore();
+  const { user, currentInstitute, activeShift } = useAuthStore();
+  const [masterPdfModalOpen, setMasterPdfModalOpen] = useState(false);
 
   const {
     data: overview,
