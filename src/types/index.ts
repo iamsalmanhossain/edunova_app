@@ -21,6 +21,11 @@ export interface ApiResponse<T = unknown> {
 
 export interface UploadResponse {
   url: string;
+  secureUrl?: string;
+  publicId?: string;
+  format?: string;
+  resourceType?: string;
+  bytes?: number;
   filename?: string;
   size?: number;
 }
