@@ -5,10 +5,10 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
-  SafeAreaView,
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { teacherApi } from '../../services/portalApis';
 import { useAuthStore } from '../../store/authStore';
@@ -89,8 +89,16 @@ export default function TeacherResultsEntry() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background.canvas }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
+    <SafeAreaView edges={[]} style={{ flex: 1, backgroundColor: Colors.background.canvas }}>
+      <ScrollView
+        contentContainerStyle={{
+          width: '97%',
+          maxWidth: 720,
+          alignSelf: 'center',
+          paddingTop: 12,
+          paddingBottom: 32,
+        }}
+      >
         <Text style={{ fontSize: 22, fontWeight: '800', color: Colors.text.primary, marginBottom: 4 }}>
           Continuous Assessment
         </Text>
