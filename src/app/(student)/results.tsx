@@ -1,46 +1,182 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  SafeAreaView,
-  ActivityIndicator,
+  Modal,
+  Pressable,
   Alert,
+  ActivityIndicator,
+  TextInput,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { studentApi } from '../../services/portalApis';
-import { Award, Download } from 'lucide-react-native';
-import { router } from 'expo-router';
+import { useAuthStore } from '../../store/authStore';
+import { downloadPdfDirectly } from '../../utils/downloadPdf';
+import { StudentResultsSkeleton } from '../../components/ui/Skeleton';
+import { Pagination } from '../../components/ui/Pagination';
+import {
+  Award,
+  Download,
+  ChevronDown,
+  Check,
+  AlertCircle,
+  Filter,
+  Eye,
+  X,
+  User,
+  Calendar,
+  BookOpen,
+  RotateCcw,
+  Search,
+  Layers,
+} from 'lucide-react-native';
+
+const RESULTS_PAGE_SIZE = 15;
+
+const EXAM_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'ALL', label: 'All Exam Types' },
+  { value: 'CLASS_TEST', label: 'Class Test' },
+  { value: 'MIDTERM', label: 'Midterm' },
+  { value: 'FINAL', label: 'Final Exam' },
+  { value: 'PRACTICAL', label: 'Practical' },
+  { value: 'QUIZ', label: 'Quiz' },
+];
+
+function formatExamType(raw?: string): string {
+  if (!raw) return 'EXAM';
+  return raw.replace(/_/g, ' ');
+}
+
+function formatDate(raw?: string | null): string {
+  if (!raw) return '—';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw.split('T')[0];
+  return d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
 export default function StudentResults() {
-  const [selectedSemester, setSelectedSemester] = useState<number | undefined>(undefined);
+  const { user } = useAuthStore();
+  const defaultSemester = user?.studentProfile?.semester ?? undefined;
+  const [selectedSemester, setSelectedSemester] = useState<number | undefined>(defaultSemester);
+  const [selectedExamType, setSelectedExamType] = useState<string>('ALL');
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string | undefined>(undefined);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [semesterModalOpen, setSemesterModalOpen] = useState(false);
+  const [examTypeModalOpen, setExamTypeModalOpen] = useState(false);
+  const [subjectModalOpen, setSubjectModalOpen] = useState(false);
+  const [detailExamId, setDetailExamId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
-    queryKey: ['student-results', selectedSemester],
-    queryFn: () => studentApi.getResults({ semester: selectedSemester }),
+    queryKey: ['student-results', selectedSemester, selectedExamType, selectedSubjectId],
+    queryFn: () =>
+      studentApi.getResults({
+        semester: selectedSemester,
+        subjectId: selectedSubjectId,
+        examType: selectedExamType === 'ALL' ? undefined : selectedExamType,
+      }),
   });
 
-  const resultsList = data?.results || [];
+  const { data: overviewData } = useQuery({
+    queryKey: ['student-overview', selectedSemester],
+    queryFn: () => studentApi.getOverview(selectedSemester),
+  });
+
+  const { data: detailData, isLoading: loadingDetail } = useQuery({
+    queryKey: ['student-result-detail', detailExamId],
+    queryFn: () => studentApi.getResultDetails(detailExamId!),
+    enabled: Boolean(detailExamId),
+  });
+
+  const rawResults = data?.results || [];
   const stats = data?.stats;
+
+  const subjectOptions = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; code: string }>();
+    for (const sub of overviewData?.enrolledSubjects || []) {
+      map.set(sub.id, { id: sub.id, name: sub.name, code: sub.code });
+    }
+    for (const r of rawResults) {
+      if (r.subject?.id && !map.has(r.subject.id)) {
+        map.set(r.subject.id, {
+          id: r.subject.id,
+          name: r.subject.name,
+          code: r.subject.code,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [overviewData?.enrolledSubjects, rawResults]);
+
+  const filteredResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return rawResults;
+    return rawResults.filter((item) => {
+      const hay = [
+        item.examName,
+        item.examType,
+        item.subject?.name,
+        item.subject?.code,
+        item.teacherName,
+        item.grade,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [rawResults, searchQuery]);
+
+  const totalItems = filteredResults.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / RESULTS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+
+  const paginatedResults = useMemo(() => {
+    const start = (safePage - 1) * RESULTS_PAGE_SIZE;
+    return filteredResults.slice(start, start + RESULTS_PAGE_SIZE);
+  }, [filteredResults, safePage]);
 
   const handleDownloadPdf = async (examId: string, examTitle: string) => {
     try {
       const pdfUrl = await studentApi.getResultPdfUrl(examId);
-      router.push({
-        pathname: '/modal/pdf-viewer',
-        params: { url: pdfUrl, title: `${examTitle} Marksheet` },
-      });
-    } catch {
-      Alert.alert('Download Error', 'Unable to generate PDF mark sheet stream.');
+      await downloadPdfDirectly(pdfUrl, `${examTitle}_Marksheet`);
+    } catch (err) {
+      Alert.alert(
+        'Download Error',
+        err instanceof Error ? err.message : 'Unable to download PDF mark sheet.'
+      );
     }
   };
 
+  const gpa = stats?.gpa ?? 0;
+  const passedCount = stats?.passedCount ?? 0;
+  const failedCount = stats?.failedCount ?? 0;
+  const totalSubjects = stats?.totalSubjects ?? rawResults.length;
+  const hasActiveFilters =
+    selectedSemester !== defaultSemester ||
+    selectedExamType !== 'ALL' ||
+    Boolean(selectedSubjectId) ||
+    searchQuery.trim().length > 0;
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#fcfdfc' }}>
+    <SafeAreaView edges={[]} style={{ flex: 1, backgroundColor: '#fcfdfc' }}>
       <ScrollView
-        contentContainerStyle={{ padding: 18, paddingBottom: 32 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          width: '97%',
+          maxWidth: 720,
+          alignSelf: 'center',
+          paddingTop: 12,
+          paddingBottom: 105,
+        }}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
