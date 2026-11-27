@@ -15,6 +15,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { authService } from '../../services/authService';
 import { commonService } from '../../services/commonService';
+import { secureStorage } from '../../services/secureStorage';
 import { useAuthStore } from '../../store/authStore';
 import { GenderType, ShiftType } from '../../types';
 import { CustomAlertModal, formatAuthErrorMessage } from '../../components/ui/CustomAlertModal';
@@ -203,6 +204,7 @@ export default function RegisterScreen() {
           session: session.trim() || undefined,
           gender,
         });
+        await secureStorage.setItem('edunova_registered_at', String(Date.now()));
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         showPopup(
           'Registration Complete',
@@ -227,6 +229,7 @@ export default function RegisterScreen() {
           qualification: qualification.trim() || undefined,
           gender,
         });
+        await secureStorage.setItem('edunova_registered_at', String(Date.now()));
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         showPopup(
           'Faculty Registration Submitted',
@@ -260,7 +263,9 @@ export default function RegisterScreen() {
           contentContainerStyle={{
             flexGrow: 1,
             justifyContent: 'space-between',
-            paddingHorizontal: 16,
+            width: '91%',
+            maxWidth: 440,
+            alignSelf: 'center',
             paddingTop: 8,
           }}
           keyboardShouldPersistTaps="handled"
