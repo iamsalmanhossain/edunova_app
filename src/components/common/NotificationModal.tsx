@@ -11,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AcademicNotification } from '../../types';
+import { AcademicNotification } from '@/types';
 import {
   Award,
   Bell,
@@ -22,7 +22,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react-native';
-import { Skeleton } from './Skeleton';
+import { Skeleton } from '@/components/common/Skeleton';
 
 interface NotificationModalProps {
   visible: boolean;

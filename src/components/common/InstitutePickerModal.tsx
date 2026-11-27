@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Modal, ActivityIndicator } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { Colors } from '../../constants/brand';
-import { useAuthStore } from '../../store/authStore';
-import { commonService } from '../../services/commonService';
-import { Institute } from '../../types';
+import { Colors } from '@/constants/brand';
+import { useAuthStore } from '@/store/authStore';
+import { commonService } from '@/services/commonService';
+import { Institute } from '@/types';
 import { Building2, Check, AlertCircle } from 'lucide-react-native';
 
 interface InstitutePickerProps {
