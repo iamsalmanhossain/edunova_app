@@ -116,8 +116,20 @@ export const studentService = {
 
     const qs = query.toString();
     const endpoint = `/dashboard/student/results${qs ? `?${qs}` : ''}`;
-    const res = await apiClient.get<StudentResultsResponse>(endpoint);
-    return res.data!;
+    const res = await apiClient.get<
+      StudentResultsResponse | { data?: StudentResultsResponse }
+    >(endpoint);
+    const raw = res.data as unknown;
+    if (
+      raw &&
+      typeof raw === 'object' &&
+      'data' in raw &&
+      (raw as { data?: StudentResultsResponse }).data &&
+      !('results' in raw)
+    ) {
+      return (raw as { data: StudentResultsResponse }).data;
+    }
+    return raw as StudentResultsResponse;
   },
 
   /**
@@ -125,10 +137,20 @@ export const studentService = {
    * GET /dashboard/student/results/:examId
    */
   async getResultDetails(examId: string): Promise<StudentExamDetailData> {
-    const res = await apiClient.get<StudentExamDetailData>(
-      `/dashboard/student/results/${examId}`
-    );
-    return res.data!;
+    const res = await apiClient.get<
+      StudentExamDetailData | { data?: StudentExamDetailData }
+    >(`/dashboard/student/results/${examId}`);
+    const raw = res.data as unknown;
+    if (
+      raw &&
+      typeof raw === 'object' &&
+      'data' in raw &&
+      (raw as { data?: StudentExamDetailData }).data &&
+      !('examId' in raw)
+    ) {
+      return (raw as { data: StudentExamDetailData }).data;
+    }
+    return raw as StudentExamDetailData;
   },
 
   /**
