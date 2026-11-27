@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { setSessionExpiredCallback } from '../services/apiClient';
@@ -31,6 +32,7 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -41,6 +43,7 @@ export default function RootLayout() {
         <Stack.Screen name="(student)" />
         <Stack.Screen name="(teacher)" />
         <Stack.Screen name="(admin)" />
+        <Stack.Screen name="settings" />
         <Stack.Screen
           name="modal/pdf-viewer"
           options={{
