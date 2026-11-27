@@ -275,3 +275,280 @@ export default function SettingsScreen() {
           </TouchableOpacity>
 
           {/* Logout All Devices */}
+          <TouchableOpacity
+            onPress={() => setShowLogoutAllModal(true)}
+            activeOpacity={0.75}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: 12,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <ShieldAlert size={20} color="#dc2626" />
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#dc2626' }}>
+                  Sign Out of All Devices
+                </Text>
+                <Text style={{ fontSize: 11, color: '#5a6b62' }}>
+                  Revoke all active login sessions
+                </Text>
+              </View>
+            </View>
+            <LogOut size={16} color="#dc2626" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Preferences Card (Local Device Settings) */}
+        <View
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: 18,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
+          }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: '900', color: '#0a4b32', marginBottom: 8 }}>
+            PREFERENCES & PORTAL
+          </Text>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: 11,
+              borderBottomWidth: 1,
+              borderBottomColor: '#f1f5f9',
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <Vibrate size={20} color="#0a4b32" />
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
+                  Haptic Feedback
+                </Text>
+                <Text style={{ fontSize: 11, color: '#5a6b62' }}>
+                  Subtle vibration on button taps
+                </Text>
+              </View>
+            </View>
+            <Switch
+              value={hapticsEnabled}
+              onValueChange={handleToggleHaptics}
+              trackColor={{ false: '#cbd5e1', true: '#0a4b32' }}
+            />
+          </View>
+
+          <TouchableOpacity
+            onPress={() => setShowInstituteModal(true)}
+            activeOpacity={0.75}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: '#f1f5f9',
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <Building2 size={20} color="#0a4b32" />
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
+                  Connected Institute
+                </Text>
+                <Text style={{ fontSize: 11, color: '#5a6b62' }}>{currentInstitute.name}</Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={handleClearCache}
+            activeOpacity={0.75}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: 12,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <Trash2 size={20} color="#0a4b32" />
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f1f17' }}>
+                  Clear Cached Data
+                </Text>
+                <Text style={{ fontSize: 11, color: '#5a6b62' }}>
+                  Refresh stored dashboard, marks & diary data
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+          </TouchableOpacity>
+        </View>
+
+        {/* About App Card */}
+        <View
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: 18,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <Info size={20} color="#0a4b32" />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f1f17' }}>
+              bdEduNova Student Portal
+            </Text>
+            <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 2 }}>
+              Version {appVersion} • Platform: {Platform.OS}
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Active Sessions Modal */}
+      <Modal
+        visible={sessionsModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSessionsModalOpen(false)}
+      >
+        <Pressable
+          onPress={() => setSessionsModalOpen(false)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 31, 23, 0.5)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 16,
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              width: '100%',
+              maxWidth: 420,
+              maxHeight: '75%',
+              backgroundColor: '#ffffff',
+              borderRadius: 22,
+              padding: 18,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 12,
+              }}
+            >
+              <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f1f17' }}>
+                Active Sessions
+              </Text>
+              <TouchableOpacity
+                onPress={() => setSessionsModalOpen(false)}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: '#f1f5f9',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <X size={16} color="#334155" />
+              </TouchableOpacity>
+            </View>
+
+            {loadingSessions ? (
+              <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color="#0a4b32" />
+              </View>
+            ) : sessions.length === 0 ? (
+              <Text style={{ fontSize: 12, color: '#5a6b62', textAlign: 'center', padding: 20 }}>
+                No active device sessions found.
+              </Text>
+            ) : (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {sessions.map((s) => (
+                  <View
+                    key={s.id}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: 12,
+                      borderRadius: 12,
+                      backgroundColor: '#f8faf9',
+                      borderWidth: 1,
+                      borderColor: '#e2e8e4',
+                      marginBottom: 8,
+                      gap: 10,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        numberOfLines={1}
+                        style={{ fontSize: 12, fontWeight: '800', color: '#0f1f17' }}
+                      >
+                        {[s.device, s.browser].filter(Boolean).join(' • ') ||
+                          'Mobile / Web Session'}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 2 }}>
+                        IP: {s.ipAddress || 'Unknown'} {s.isCurrent ? '• Current Device' : ''}
+                      </Text>
+                    </View>
+
+                    {!s.isCurrent && (
+                      <TouchableOpacity
+                        onPress={() => revokeSessionMutation.mutate(s.id)}
+                        style={{
+                          backgroundColor: '#fff1f2',
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 8,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#be123c' }}>
+                          Revoke
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <InstitutePickerModal
+        visible={showInstituteModal}
+        onClose={() => setShowInstituteModal(false)}
+      />
+
+      <CustomAlertModal
+        visible={showLogoutAllModal}
+        title="Sign Out All Devices"
+        message="This will log you out of every phone and browser currently signed into your account."
+        variant="error"
+        cancelText="Cancel"
+        buttonText="Sign Out All"
+        onConfirm={handleLogoutAllDevices}
+        onClose={() => setShowLogoutAllModal(false)}
+      />
+    </SafeAreaView>
+  );
+}
