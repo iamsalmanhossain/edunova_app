@@ -206,3 +206,211 @@ export const SessionBreakdownModal: React.FC<SessionBreakdownModalProps> = ({
                 }}
               >
                 <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#5a6b62' }}>
+                      SUBJECT
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={{ fontSize: 12.5, fontWeight: '800', color: '#0f1f17', marginTop: 2 }}
+                    >
+                      {session.subject.code} - {session.subject.name}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#5a6b62' }}>
+                      SEMESTER &amp; TYPE
+                    </Text>
+                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0f1f17', marginTop: 2 }}>
+                      {getOrdinal(session.semester)} Sem • {session.type}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#5a6b62' }}>
+                      STUDENTS
+                    </Text>
+                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0f1f17', marginTop: 2 }}>
+                      {records.length} Enrolled
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#5a6b62' }}>
+                      ATTENDANCE RATE
+                    </Text>
+                    <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#047857', marginTop: 2 }}>
+                      {rate}% ({presentCount} Present • {absentCount} Absent)
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Roster Header + Edit Toggle */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '900', color: '#0f1f17' }}>
+                  ROLL CALL ROSTER ({records.length})
+                </Text>
+
+                {editing ? (
+                  <TouchableOpacity
+                    onPress={() => updateMutation.mutate()}
+                    disabled={updateMutation.isPending}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      backgroundColor: '#0a4b32',
+                      paddingHorizontal: 12,
+                      paddingVertical: 7,
+                      borderRadius: 10,
+                    }}
+                  >
+                    {updateMutation.isPending ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <Save size={13} color="#ffffff" />
+                    )}
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#ffffff' }}>
+                      Save Changes
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    onPress={() => setEditing(true)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      backgroundColor: '#ffffff',
+                      borderWidth: 1,
+                      borderColor: '#0a4b32',
+                      paddingHorizontal: 12,
+                      paddingVertical: 7,
+                      borderRadius: 10,
+                    }}
+                  >
+                    <Edit3 size={13} color="#0a4b32" />
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0a4b32' }}>
+                      Edit Attendance
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              {/* Roster List */}
+              <View
+                style={{
+                  borderWidth: 1,
+                  borderColor: '#e2e8e4',
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                }}
+              >
+                {records.map((rec, idx) => {
+                  const st = statusMap[rec.student.id] || rec.status;
+                  const isPresent = st === 'PRESENT';
+                  return (
+                    <View
+                      key={rec.id}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                        backgroundColor: idx % 2 === 0 ? '#ffffff' : '#fafcfb',
+                        borderTopWidth: idx === 0 ? 0 : 1,
+                        borderTopColor: '#edf2ef',
+                        gap: 10,
+                      }}
+                    >
+                      <Text style={{ width: 68, fontSize: 12, fontWeight: '800', color: '#0f1f17' }}>
+                        {rec.student.rollNo}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: '#0f1f17' }}
+                      >
+                        {rec.student.user?.name || 'Student'}
+                      </Text>
+                      <TouchableOpacity
+                        disabled={!editing}
+                        onPress={() => {
+                          void Haptics.selectionAsync().catch(() => {});
+                          setStatusMap((prev) => ({
+                            ...prev,
+                            [rec.student.id]: isPresent ? 'ABSENT' : 'PRESENT',
+                          }));
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          backgroundColor: isPresent ? '#ecfdf5' : '#fff1f2',
+                          borderWidth: editing ? 1 : 0,
+                          borderColor: isPresent ? '#10b981' : '#f43f5e',
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 999,
+                        }}
+                      >
+                        {isPresent ? (
+                          <CheckCircle2 size={12} color="#047857" />
+                        ) : (
+                          <XCircle size={12} color="#be123c" />
+                        )}
+                        <Text
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: '800',
+                            color: isPresent ? '#047857' : '#be123c',
+                          }}
+                        >
+                          {st}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          )}
+
+          {/* Footer */}
+          <View
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+              borderTopWidth: 1,
+              borderTopColor: '#f1f5f9',
+              flexDirection: 'row',
+              justifyContent: 'flex-end',
+            }}
+          >
+            <TouchableOpacity
+              onPress={onClose}
+              style={{
+                borderWidth: 1,
+                borderColor: '#dce3df',
+                backgroundColor: '#ffffff',
+                paddingHorizontal: 16,
+                paddingVertical: 8,
+                borderRadius: 10,
+              }}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0f1f17' }}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
