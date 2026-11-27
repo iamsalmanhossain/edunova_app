@@ -243,7 +243,9 @@ export default function VerifyEmailScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             flexGrow: 1,
-            paddingHorizontal: 16,
+            width: '91%',
+            maxWidth: 440,
+            alignSelf: 'center',
             paddingTop: 10,
             paddingBottom: 16,
             justifyContent: 'space-between',
