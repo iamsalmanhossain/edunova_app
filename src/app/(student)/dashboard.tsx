@@ -1,28 +1,32 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  SafeAreaView,
-  ActivityIndicator,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { studentApi } from '../../services/portalApis';
+import { secureStorage } from '../../services/secureStorage';
 import { useAuthStore } from '../../store/authStore';
+import { StudentDashboardSkeleton } from '../../components/ui/Skeleton';
 import {
   Clock,
   Award,
   BookOpen,
   Calendar,
-  Sparkles,
-  Bell,
   ArrowRight,
   AlertCircle,
-  FileText,
+  GraduationCap,
+  ChevronRight,
   CheckCircle2,
   XCircle,
+  FileText,
+  Sun,
+  Moon,
+  BadgeCheck,
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 
@@ -35,9 +39,21 @@ function getOrdinalSuffix(num: number): string {
   return `${num}th`;
 }
 
+function getTimeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
 export default function StudentDashboard() {
+  const queryClient = useQueryClient();
   const { user, currentInstitute } = useAuthStore();
   const [selectedSemester, setSelectedSemester] = useState<number | undefined>(undefined);
+  const [bannerMode, setBannerMode] = useState<'none' | 'new_user' | 'semester_change'>('none');
 
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['student-overview', selectedSemester],
@@ -49,9 +65,13 @@ export default function StudentDashboard() {
     queryFn: () => studentApi.getUpcomingReminders(),
   });
 
+  const greeting = useMemo(() => getTimeGreeting(), []);
+  const isEvening = useMemo(() => new Date().getHours() >= 17, []);
+
   const student = data?.student || user?.studentProfile;
   const studentName = data?.student?.name || user?.name || 'Student';
-  const semesterNum = student?.semester || 1;
+  const firstName = studentName.split(' ')[0];
+  const semesterNum = data?.currentSemester || student?.semester || 1;
   const deptCode = student?.department?.code || 'CST';
   const semesterText = `${getOrdinalSuffix(semesterNum)} Semester ${deptCode}`.trim();
   const shiftText =
@@ -59,9 +79,65 @@ export default function StudentDashboard() {
   const rollNo = student?.rollNo || 'N/A';
   const regNo = student?.registrationNo || 'N/A';
 
+  useEffect(() => {
+    let active = true;
+    async function evaluateBanners() {
+      const userId = user?.id || student?.id || 'default';
+      const now = Date.now();
+
+      // 1. Check New Registration Banner (visible for 1 day / 24h)
+      const regAtRaw = await secureStorage.getItem('edunova_registered_at');
+      const createdAtMs = regAtRaw ? Number(regAtRaw) : NaN;
+      if (!Number.isNaN(createdAtMs) && now - createdAtMs < ONE_DAY_MS) {
+        if (active) setBannerMode('new_user');
+        return;
+      }
+
+      // 2. Check Semester Change / Fresh Semester Banner (visible for 1 week / 7 days)
+      const semKey = `edunova_sem_banner_${userId}`;
+      const rawSem = await secureStorage.getItem(semKey);
+      let stored: { semester: number; shownAt: number } | null = null;
+      if (rawSem) {
+        try {
+          stored = JSON.parse(rawSem);
+        } catch {
+          stored = null;
+        }
+      }
+
+      if (!stored || stored.semester !== semesterNum) {
+        // Record when this semester was first seen on this device
+        const nextRecord = { semester: semesterNum, shownAt: now };
+        await secureStorage.setItem(semKey, JSON.stringify(nextRecord));
+        // Show 1-week banner if semester actually changed from a previous one OR backend marks fresh semester
+        if ((stored && stored.semester !== semesterNum) || data?.isFreshSemester) {
+          if (active) setBannerMode('semester_change');
+          return;
+        }
+      } else if (now - stored.shownAt < ONE_WEEK_MS && data?.isFreshSemester) {
+        if (active) setBannerMode('semester_change');
+        return;
+      }
+
+      if (active) setBannerMode('none');
+    }
+
+    evaluateBanners();
+    return () => {
+      active = false;
+    };
+  }, [user?.id, student?.id, semesterNum, data?.isFreshSemester]);
+
+  const hasAttendanceRecords = (data?.metrics?.attendance?.totalClassesHeld ?? 0) > 0;
   const attendanceRateNum = data?.metrics?.attendance?.attendancePercentage ?? 0;
-  const attendanceRate = `${attendanceRateNum.toFixed(1)}%`;
-  const cgpa = data?.metrics?.academics?.gpa != null ? data.metrics.academics.gpa.toFixed(2) : '0.00';
+  const attendanceRate = hasAttendanceRecords
+    ? `${Number.isInteger(attendanceRateNum) ? attendanceRateNum : attendanceRateNum.toFixed(1)}%`
+    : '0%';
+
+  const publishedCount = data?.metrics?.academics?.publishedResultsCount ?? 0;
+  const cgpa =
+    data?.metrics?.academics?.gpa != null ? data.metrics.academics.gpa.toFixed(2) : '0.00';
+
   const enrolledSubjects = data?.enrolledSubjects || [];
   const enrolledCount =
     data?.metrics?.academics?.totalEnrolledSubjects ?? enrolledSubjects.length;
@@ -71,6 +147,8 @@ export default function StudentDashboard() {
 
   const recentResults = data?.recentResults || [];
   const recentAttendance = data?.recentAttendance || [];
+  const upcomingExams = reminders || [];
+
   const availableSemesters =
     data?.availableSemesters && data.availableSemesters.length > 0
       ? data.availableSemesters
