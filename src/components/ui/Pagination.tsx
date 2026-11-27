@@ -71,3 +71,77 @@ export const Pagination: React.FC<PaginationProps> = ({
         }}
       >
         <ChevronLeft size={16} color="#0a4b32" />
+      </TouchableOpacity>
+
+      {tokens.map((token, index) => {
+        if (token === 'ellipsis') {
+          return (
+            <View
+              key={`ellipsis-${index}`}
+              style={{
+                minWidth: 24,
+                height: 38,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#5a6b62' }}>...</Text>
+            </View>
+          );
+        }
+
+        const isActive = token === safeCurrent;
+        return (
+          <TouchableOpacity
+            key={token}
+            onPress={() => {
+              if (!isActive) onPageChange(token);
+            }}
+            activeOpacity={0.85}
+            style={{
+              minWidth: 38,
+              height: 38,
+              paddingHorizontal: 8,
+              borderRadius: 11,
+              backgroundColor: isActive ? '#0a4b32' : '#f4f8f5',
+              borderWidth: 1,
+              borderColor: isActive ? '#0a4b32' : '#dce5df',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: isActive ? '900' : '700',
+                color: isActive ? '#ffffff' : '#0f1f17',
+              }}
+            >
+              {token}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+
+      <TouchableOpacity
+        disabled={safeCurrent >= totalPages}
+        onPress={() => onPageChange(safeCurrent + 1)}
+        activeOpacity={0.8}
+        accessibilityLabel="Next page"
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 11,
+          backgroundColor: '#f4f8f5',
+          borderWidth: 1,
+          borderColor: '#dce5df',
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: safeCurrent >= totalPages ? 0.4 : 1,
+        }}
+      >
+        <ChevronRight size={16} color="#0a4b32" />
+      </TouchableOpacity>
+    </View>
+  );
+};
