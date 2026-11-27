@@ -22,10 +22,20 @@ export const commonService = {
     const qs = query.toString() ? `?${query.toString()}` : '';
     const res = await apiClient.get<
       | AcademicNotification[]
-      | { data?: AcademicNotification[]; notifications?: AcademicNotification[]; unreadCount?: number }
+      | {
+          data?:
+            | AcademicNotification[]
+            | {
+                data?: AcademicNotification[];
+                notifications?: AcademicNotification[];
+                unreadCount?: number;
+              };
+          notifications?: AcademicNotification[];
+          unreadCount?: number;
+        }
     >(`/dashboard/notifications${qs}`);
 
-    const raw = res.data;
+    const raw = res.data as unknown;
     let items: AcademicNotification[] = [];
     let unreadCount = 0;
 
