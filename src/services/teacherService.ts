@@ -385,4 +385,11 @@ export const teacherService = {
     if (semester) query.set('semester', semester.toString());
     return `${API_BASE_URL}/dashboard/teacher/attendance/register/excel?${query.toString()}`;
   },
+
+  async getSubjectMasterOverviewPdfUrl(subjectId: string, semester?: number): Promise<string> {
+    const token = await secureStorage.getAccessToken();
+    const query = new URLSearchParams({ subjectId, download: 'true', token: token || '' });
+    if (semester) query.set('semester', semester.toString());
+    return `${API_BASE_URL}/dashboard/teacher/marks/subject-overview/pdf?${query.toString()}`;
+  },
 };
