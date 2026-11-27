@@ -70,6 +70,34 @@ export default function TeacherDashboard() {
     queryFn: () => teacherApi.getAttendanceStats(),
   });
 
+  const { data: reminders = [], refetch: refetchReminders } = useQuery({
+    queryKey: ['teacher-upcoming-reminders'],
+    queryFn: () => academicFeaturesService.getUpcomingReminders(),
+  });
+
+  const { data: resultsData, refetch: refetchResults } = useQuery({
+    queryKey: ['teacher-dashboard-results'],
+    queryFn: () => teacherApi.getResults({ limit: 3 }),
+  });
+
+  const { data: diaryData, refetch: refetchDiary } = useQuery({
+    queryKey: ['teacher-diary-recent'],
+    queryFn: () => teacherApi.getDiaryList(),
+  });
+
+  const greeting = useMemo(() => getTimeGreeting(), []);
+  const isEvening = useMemo(() => new Date().getHours() >= 17, []);
+  const todayLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }),
+    []
+  );
+
   const approvalStatus =
     overview?.profile?.approvalStatus ||
     user?.teacherProfile?.approvalStatus ||
