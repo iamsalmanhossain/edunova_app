@@ -92,14 +92,37 @@ export async function refreshAccessToken(): Promise<string | null> {
   return refreshPromise;
 }
 
+function sanitizeErrorMessage(raw: string, status: number): string {
+  const trimmed = raw.trim();
+  if (
+    status === 404 &&
+    (/^Cannot\s+(GET|POST|PUT|PATCH|DELETE)\s+\//i.test(trimmed) || trimmed === 'Not Found')
+  ) {
+    return 'This action is currently unavailable on the server. Please try again later.';
+  }
+  if (/^Cannot\s+(GET|POST|PUT|PATCH|DELETE)\s+\//i.test(trimmed)) {
+    return 'Unable to complete this request right now. Please try again later.';
+  }
+  if (status >= 500) {
+    return 'Something went wrong on the server. Please try again in a moment.';
+  }
+  const cleaned = trimmed
+    .replace(/https?:\/\/[^\s)]+/gi, '')
+    .replace(/\/api(?:\/v\d+)?\/[^\s)]+/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return cleaned || `Request failed (${status}). Please try again.`;
+}
+
 async function parseResponse<T>(response: Response): Promise<ApiResponse<T>> {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const errorMessage =
+    const rawMessage =
       (Array.isArray(data?.message) ? data.message.join(', ') : data?.message) ||
       `Request failed with status ${response.status}`;
 
+    const errorMessage = sanitizeErrorMessage(String(rawMessage), response.status);
     const error = new Error(errorMessage) as ApiClientError;
     error.status = response.status;
     error.data = data;
