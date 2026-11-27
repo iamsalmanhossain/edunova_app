@@ -80,16 +80,31 @@ export const academicFeaturesService = {
 
   async getStudentDiaryEntries(
     semester?: number
-  ): Promise<{ entries: ClassDiaryEntry[]; total: number }> {
+  ): Promise<{ entries: ClassDiaryEntry[]; total: number; currentSemester?: number }> {
     const qs = semester ? `?semester=${semester}` : '';
-    const res = await apiClient.get<{ entries?: ClassDiaryEntry[]; total?: number } | ClassDiaryEntry[]>(
+    const res = await apiClient.get<{ entries?: ClassDiaryEntry[]; total?: number; currentSemester?: number } | ClassDiaryEntry[]>(
       `/dashboard/student/diary${qs}`
     );
+    const fullRes = res as unknown as {
+      data?: unknown;
+      total?: number;
+      currentSemester?: number;
+    };
     const raw = res.data;
-    const list = Array.isArray(raw) ? raw : raw?.entries || [];
+    const list = Array.isArray(raw)
+      ? raw
+      : (raw as { entries?: ClassDiaryEntry[]; data?: ClassDiaryEntry[] })?.entries ||
+        (raw as { data?: ClassDiaryEntry[] })?.data ||
+        [];
     return {
       entries: list.map(normalizeDiaryEntry),
-      total: (!Array.isArray(raw) && raw?.total) || list.length,
+      total:
+        (!Array.isArray(raw) && (raw as { total?: number })?.total) ||
+        fullRes.total ||
+        list.length,
+      currentSemester:
+        (!Array.isArray(raw) && (raw as { currentSemester?: number })?.currentSemester) ||
+        fullRes.currentSemester,
     };
   },
 
