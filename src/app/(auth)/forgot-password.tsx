@@ -92,7 +92,9 @@ export default function ForgotPasswordScreen() {
           contentContainerStyle={{
             flexGrow: 1,
             justifyContent: 'space-between',
-            paddingHorizontal: 16,
+            width: '91%',
+            maxWidth: 440,
+            alignSelf: 'center',
             paddingTop: 10,
           }}
         >
