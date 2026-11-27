@@ -11,7 +11,7 @@ import {
   View
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StudentPortalHeader } from '../../components/ui/StudentPortalHeader';
+import { StudentPortalHeader } from '@/components/common/StudentPortalHeader';
 
 type CustomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 

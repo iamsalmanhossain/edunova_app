@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Award, BookOpen, CheckSquare, LayoutDashboard, User } from 'lucide-react-native';
+import { Award, BookOpen, CheckSquare, LayoutDashboard, Users } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PortalHeader } from '../../components/ui/PortalHeader';
+import { PortalHeader } from '@/components/common/PortalHeader';
 
 type CustomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -19,8 +19,8 @@ const TAB_CONFIG: Record<string, { label: string }> = {
   dashboard: { label: 'Home' },
   'attendance/index': { label: 'Roll Call' },
   'diary/index': { label: 'Diary' },
-  results: { label: 'Grading' },
-  profile: { label: 'Profile' },
+  results: { label: 'Marks' },
+  students: { label: 'Students' },
 };
 
 function resolveParentRouteName(routeName: string): string {
@@ -41,8 +41,8 @@ function TabIcon({ name, color, focused }: { name: string; color: string; focuse
       return <BookOpen size={size} color={color} strokeWidth={strokeWidth} />;
     case 'results':
       return <Award size={size} color={color} strokeWidth={strokeWidth} />;
-    case 'profile':
-      return <User size={size} color={color} strokeWidth={strokeWidth} />;
+    case 'students':
+      return <Users size={size} color={color} strokeWidth={strokeWidth} />;
     default:
       return <LayoutDashboard size={size} color={color} strokeWidth={strokeWidth} />;
   }
@@ -148,10 +148,9 @@ function CustomTeacherTabBar({ state, emitter, navigateToTab }: CustomTabBarProp
   const visibleRoutes = state.routes.filter((r) => Boolean(TAB_CONFIG[r.name]));
   const currentRouteName = state.routes[state.index]?.name || 'dashboard';
   const activeParentName = resolveParentRouteName(currentRouteName);
-  const activeVisibleIndex = Math.max(
-    0,
-    visibleRoutes.findIndex((r) => r.name === activeParentName)
-  );
+  const rawActiveIndex = visibleRoutes.findIndex((r) => r.name === activeParentName);
+  const hasActiveTab = rawActiveIndex >= 0;
+  const activeVisibleIndex = hasActiveTab ? rawActiveIndex : 0;
 
   const tabCount = visibleRoutes.length || 5;
   const tabWidth = barWidth > 0 ? barWidth / tabCount : 0;
@@ -211,7 +210,7 @@ function CustomTeacherTabBar({ state, emitter, navigateToTab }: CustomTabBarProp
           overflow: 'visible',
         }}
       >
-        {tabWidth > 0 && (
+        {tabWidth > 0 && hasActiveTab && (
           <Animated.View
             pointerEvents="none"
             style={{
@@ -309,7 +308,8 @@ export default function TeacherLayout() {
         <Tabs.Screen name="dashboard" options={{ title: 'Home' }} />
         <Tabs.Screen name="attendance/index" options={{ title: 'Roll Call' }} />
         <Tabs.Screen name="diary/index" options={{ title: 'Diary' }} />
-        <Tabs.Screen name="results" options={{ title: 'Grading' }} />
+        <Tabs.Screen name="results" options={{ title: 'Marks' }} />
+        <Tabs.Screen name="students" options={{ title: 'Students' }} />
         <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
         <Tabs.Screen name="attendance/session" options={{ href: null }} />
         <Tabs.Screen name="diary/create" options={{ href: null }} />

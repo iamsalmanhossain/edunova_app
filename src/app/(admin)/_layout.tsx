@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Colors } from '../../constants/brand';
+import { Colors } from '@/constants/brand';
 import { LayoutDashboard, Users, GraduationCap, Building, ShieldAlert } from 'lucide-react-native';
 
 export default function AdminLayout() {
