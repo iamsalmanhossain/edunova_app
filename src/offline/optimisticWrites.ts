@@ -1,0 +1,365 @@
+import * as Crypto from 'expo-crypto';
+import { getOfflineDb } from './db';
+import { outboxRepo, syncApplyRepo } from './syncRepo';
+import {
+  AttendanceSessionHistoryItem,
+  CreateAttendanceSessionPayload,
+  SubmitResultPayload,
+  UpdateSingleMarkPayload,
+  UpdateUserProfilePayload,
+} from '../types';
+
+function computeGrade(percentage: number, isPassed: boolean): { grade: string; gradePoint: number } {
+  if (!isPassed) return { grade: 'F', gradePoint: 0 };
+  if (percentage >= 80) return { grade: 'A+', gradePoint: 4.0 };
+  if (percentage >= 75) return { grade: 'A', gradePoint: 3.75 };
+  if (percentage >= 70) return { grade: 'A-', gradePoint: 3.5 };
+  if (percentage >= 65) return { grade: 'B+', gradePoint: 3.25 };
+  if (percentage >= 60) return { grade: 'B', gradePoint: 3.0 };
+  if (percentage >= 55) return { grade: 'B-', gradePoint: 2.75 };
+  if (percentage >= 50) return { grade: 'C+', gradePoint: 2.5 };
+  if (percentage >= 45) return { grade: 'C', gradePoint: 2.25 };
+  if (percentage >= 40) return { grade: 'D', gradePoint: 2.0 };
+  return { grade: 'F', gradePoint: 0 };
+}
+
+export const optimisticWrites = {
+  /**
+   * 1. MARK_ATTENDANCE
+   * Creates or updates an attendance session & its records in local SQLite,
+   * and enqueues MARK_ATTENDANCE into the outbox.
+   */
+  async markAttendance(
+    payload: CreateAttendanceSessionPayload & { sessionId?: string; shift?: string }
+  ): Promise<{ session: AttendanceSessionHistoryItem; clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const sessionId = payload.sessionId || Crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    const shift = payload.shift || 'FIRST_SHIFT';
+
+    const subjectRow = await db.getFirstAsync<{ name: string; code: string }>(
+      'SELECT name, code FROM subjects WHERE id = ? AND deletedAt IS NULL',
+      [payload.subjectId]
+    );
+
+    const presentCount = payload.records.filter((r) => r.status === 'PRESENT').length;
+    const absentCount = payload.records.length - presentCount;
+
+    const sessionObj: Record<string, unknown> = {
+      id: sessionId,
+      subjectId: payload.subjectId,
+      semester: payload.semester,
+      shift,
+      type: payload.type,
+      date: payload.date,
+      remarks: payload.remarks ?? null,
+      updatedAt: nowIso,
+      createdAt: nowIso,
+      subject: subjectRow
+        ? { id: payload.subjectId, name: subjectRow.name, code: subjectRow.code }
+        : { id: payload.subjectId, name: '', code: '' },
+      stats: {
+        totalStudents: payload.records.length,
+        presentCount,
+        absentCount,
+        attendanceRate:
+          payload.records.length > 0 ? Math.round((presentCount / payload.records.length) * 100) : 0,
+      },
+    };
+
+    const recordsWithIds = payload.records.map((rec) => ({
+      id: Crypto.randomUUID(),
+      sessionId,
+      studentId: rec.studentId,
+      status: rec.status,
+      remarks: rec.remarks ?? null,
+      updatedAt: nowIso,
+      createdAt: nowIso,
+    }));
+
+    let mutationId = '';
+    await db.withTransactionAsync(async () => {
+      await syncApplyRepo.upsertAttendanceSession(sessionObj);
+      for (const rec of recordsWithIds) {
+        // Remove any previous record for the same (sessionId, studentId) if updating
+        await db.runAsync(
+          'DELETE FROM attendance_records WHERE sessionId = ? AND studentId = ?',
+          [sessionId, rec.studentId]
+        );
+        await syncApplyRepo.upsertAttendanceRecord(rec);
+      }
+      const queued = await outboxRepo.enqueue('MARK_ATTENDANCE', {
+        sessionId,
+        subjectId: payload.subjectId,
+        semester: payload.semester,
+        shift,
+        type: payload.type,
+        date: payload.date,
+        remarks: payload.remarks,
+        records: payload.records,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return {
+      session: sessionObj as unknown as AttendanceSessionHistoryItem,
+      clientMutationId: mutationId,
+    };
+  },
+
+  /**
+   * 2 & 3. CREATE_EXAM + SAVE_MARKS (+ optional PUBLISH_RESULT)
+   * Optimistically inserts the exam and student marks locally, and enqueues
+   * CREATE_EXAM and SAVE_MARKS (and PUBLISH_RESULT if publish=true) in FIFO order.
+   */
+  async createExamAndSaveMarks(
+    payload: SubmitResultPayload & { examId?: string }
+  ): Promise<{ examId: string; clientMutationIds: string[] }> {
+    const db = await getOfflineDb();
+    const examId = payload.examId || Crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    const shiftStr = (payload.shift as string | undefined) || 'FIRST_SHIFT';
+    const normalizedShift =
+      shiftStr === 'FIRST' ? 'FIRST_SHIFT' : shiftStr === 'SECOND' ? 'SECOND_SHIFT' : shiftStr;
+    const totalMarks = Number(payload.totalMarks) || 100;
+    const passMarks =
+      payload.passMarks != null ? Number(payload.passMarks) : Math.round(totalMarks * 0.4);
+    const status = payload.publish ? 'PUBLISHED' : 'DRAFT';
+
+    const subjectRow = await db.getFirstAsync<{ name: string; code: string }>(
+      'SELECT name, code FROM subjects WHERE id = ? AND deletedAt IS NULL',
+      [payload.subjectId]
+    );
+
+    const examObj: Record<string, unknown> = {
+      id: examId,
+      subjectId: payload.subjectId,
+      name: payload.examName,
+      examName: payload.examName,
+      examType: payload.examType,
+      semester: payload.semester,
+      shift: normalizedShift,
+      session: payload.session ?? null,
+      totalMarks,
+      passMarks,
+      status,
+      publishedAt: payload.publish ? nowIso : null,
+      updatedAt: nowIso,
+      createdAt: nowIso,
+      subject: subjectRow
+        ? { id: payload.subjectId, name: subjectRow.name, code: subjectRow.code }
+        : { id: payload.subjectId, name: '', code: '' },
+    };
+
+    const markRows = (payload.marks || []).map((m) => {
+      const obtained = Number(m.obtainedMarks) || 0;
+      const pct = totalMarks > 0 ? Number(((obtained / totalMarks) * 100).toFixed(1)) : 0;
+      const isPassed = obtained >= passMarks;
+      const { grade, gradePoint } = computeGrade(pct, isPassed);
+      return {
+        id: Crypto.randomUUID(),
+        examId,
+        studentId: m.studentId,
+        obtainedMarks: obtained,
+        percentage: pct,
+        isPassed,
+        grade,
+        gradePoint,
+        remarks: m.remarks ?? null,
+        updatedAt: nowIso,
+      };
+    });
+
+    const mutationIds: string[] = [];
+    await db.withTransactionAsync(async () => {
+      await syncApplyRepo.upsertExam(examObj);
+      for (const mk of markRows) {
+        await db.runAsync('DELETE FROM student_marks WHERE examId = ? AND studentId = ?', [
+          examId,
+          mk.studentId,
+        ]);
+        await syncApplyRepo.upsertStudentMark(mk);
+      }
+
+      const createQueued = await outboxRepo.enqueue('CREATE_EXAM', {
+        examId,
+        subjectId: payload.subjectId,
+        examName: payload.examName,
+        examType: payload.examType,
+        semester: payload.semester,
+        shift: normalizedShift,
+        session: payload.session,
+        totalMarks,
+        passMarks,
+        publish: Boolean(payload.publish),
+      });
+      mutationIds.push(createQueued.clientMutationId);
+
+      if (payload.marks && payload.marks.length > 0) {
+        const marksQueued = await outboxRepo.enqueue('SAVE_MARKS', {
+          examId,
+          subjectId: payload.subjectId,
+          semester: payload.semester,
+          shift: normalizedShift,
+          marks: payload.marks,
+        });
+        mutationIds.push(marksQueued.clientMutationId);
+      }
+    });
+
+    return { examId, clientMutationIds: mutationIds };
+  },
+
+  /**
+   * 3. SAVE_MARKS (single or batch update for an existing exam)
+   */
+  async saveMarks(
+    examId: string,
+    marks: Array<{ studentId: string; obtainedMarks: number; remarks?: string }>,
+    singleUpdate?: UpdateSingleMarkPayload
+  ): Promise<{ clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+    const examRow = await db.getFirstAsync<{ totalMarks: number; passMarks: number }>(
+      'SELECT totalMarks, passMarks FROM exams WHERE id = ? AND deletedAt IS NULL',
+      [examId]
+    );
+    const totalMarks = examRow?.totalMarks ?? 100;
+    const passMarks = examRow?.passMarks ?? Math.round(totalMarks * 0.4);
+
+    let mutationId = '';
+    await db.withTransactionAsync(async () => {
+      for (const m of marks) {
+        const obtained = Number(m.obtainedMarks) || 0;
+        const pct = totalMarks > 0 ? Number(((obtained / totalMarks) * 100).toFixed(1)) : 0;
+        const isPassed = obtained >= passMarks;
+        const { grade, gradePoint } = computeGrade(pct, isPassed);
+        const existing = await db.getFirstAsync<{ id: string }>(
+          'SELECT id FROM student_marks WHERE examId = ? AND studentId = ? AND deletedAt IS NULL',
+          [examId, m.studentId]
+        );
+        await syncApplyRepo.upsertStudentMark({
+          id: existing?.id || Crypto.randomUUID(),
+          examId,
+          studentId: m.studentId,
+          obtainedMarks: obtained,
+          percentage: pct,
+          isPassed,
+          grade,
+          gradePoint,
+          remarks: m.remarks ?? singleUpdate?.remarks ?? null,
+          updatedAt: nowIso,
+        });
+      }
+
+      const queued = await outboxRepo.enqueue('SAVE_MARKS', {
+        examId,
+        marks,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { clientMutationId: mutationId };
+  },
+
+  /**
+   * 4. PUBLISH_RESULT
+   */
+  async publishResult(
+    examId: string,
+    status: 'PUBLISHED' | 'DRAFT'
+  ): Promise<{ clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+    const publishedAt = status === 'PUBLISHED' ? nowIso : null;
+
+    let mutationId = '';
+    await db.withTransactionAsync(async () => {
+      const existing = await db.getFirstAsync<{ rawJson: string }>(
+        'SELECT rawJson FROM exams WHERE id = ? AND deletedAt IS NULL',
+        [examId]
+      );
+      if (existing) {
+        let parsed: Record<string, unknown> = {};
+        try {
+          parsed = JSON.parse(existing.rawJson) as Record<string, unknown>;
+        } catch {
+          parsed = { id: examId };
+        }
+        parsed.status = status;
+        parsed.publishedAt = publishedAt;
+        parsed.updatedAt = nowIso;
+        await db.runAsync(
+          'UPDATE exams SET status = ?, publishedAt = ?, updatedAt = ?, rawJson = ? WHERE id = ?',
+          [status, publishedAt, nowIso, JSON.stringify(parsed), examId]
+        );
+      }
+
+      const queued = await outboxRepo.enqueue('PUBLISH_RESULT', {
+        examId,
+        status,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { clientMutationId: mutationId };
+  },
+
+  /**
+   * 5. UPDATE_STUDENT_PROFILE
+   */
+  async updateStudentProfile(
+    studentId: string | undefined,
+    userId: string | undefined,
+    payload: UpdateUserProfilePayload
+  ): Promise<{ clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+
+    let mutationId = '';
+    await db.withTransactionAsync(async () => {
+      if (studentId || userId) {
+        const existing = studentId
+          ? await db.getFirstAsync<{ id: string; rawJson: string }>(
+              'SELECT id, rawJson FROM students WHERE id = ? AND deletedAt IS NULL',
+              [studentId]
+            )
+          : await db.getFirstAsync<{ id: string; rawJson: string }>(
+              'SELECT id, rawJson FROM students WHERE userId = ? AND deletedAt IS NULL',
+              [userId || '']
+            );
+
+        if (existing) {
+          let parsed: Record<string, unknown> = {};
+          try {
+            parsed = JSON.parse(existing.rawJson) as Record<string, unknown>;
+          } catch {
+            parsed = { id: existing.id };
+          }
+          const nextUser = {
+            ...((parsed.user as Record<string, unknown>) || {}),
+            ...(payload.name !== undefined ? { name: payload.name } : {}),
+            ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
+            ...(payload.avatarUrl !== undefined ? { avatarUrl: payload.avatarUrl } : {}),
+          };
+          const updatedRec: Record<string, unknown> = {
+            ...parsed,
+            ...payload,
+            user: nextUser,
+            updatedAt: nowIso,
+          };
+          await syncApplyRepo.upsertStudent(updatedRec);
+        }
+      }
+
+      const queued = await outboxRepo.enqueue('UPDATE_STUDENT_PROFILE', {
+        studentId,
+        userId,
+        ...payload,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { clientMutationId: mutationId };
+  },
+};
