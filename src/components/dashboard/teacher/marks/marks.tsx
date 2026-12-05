@@ -21,6 +21,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import { teacherApi } from '@/services/portalApis';
+import { syncEngine } from '@/offline/syncEngine';
 import { useAuthStore } from '@/store/authStore';
 import { TeacherResultsSkeleton } from '@/components/common/Skeleton';
 import { CustomAlertModal } from '@/components/common/CustomAlertModal';
@@ -614,8 +615,10 @@ export default function TeacherResultsScreen() {
           <RefreshControl
             refreshing={refetchingStudents || refetchingResults}
             onRefresh={() => {
-              void refetchStudents();
-              void refetchResults();
+              void syncEngine.syncNow().then(() => {
+                void refetchStudents();
+                void refetchResults();
+              });
             }}
             tintColor="#0a4b32"
           />
