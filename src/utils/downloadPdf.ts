@@ -2,6 +2,27 @@ import { Alert, Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as Haptics from 'expo-haptics';
+import * as Network from 'expo-network';
+import { useSyncStore } from '../store/syncStore';
+
+export async function isDeviceOnlineForDownload(): Promise<boolean> {
+  if (!useSyncStore.getState().isOnline) {
+    return false;
+  }
+  try {
+    const state = await Network.getNetworkStateAsync();
+    return Boolean(state.isConnected) && state.isInternetReachable !== false;
+  } catch {
+    return useSyncStore.getState().isOnline;
+  }
+}
+
+export function showOfflinePdfAlert(): void {
+  Alert.alert(
+    'You Are Offline',
+    'PDFs cannot be downloaded without an internet connection. Please connect to Wi-Fi or mobile data and try again.'
+  );
+}
 
 async function downloadBinaryDirectly(
   url: string,
@@ -9,6 +30,11 @@ async function downloadBinaryDirectly(
   ext: 'pdf' | 'xlsx',
   mimeType: string
 ): Promise<void> {
+  if (!(await isDeviceOnlineForDownload())) {
+    showOfflinePdfAlert();
+    return;
+  }
+
   if (!url) {
     Alert.alert('Download Error', 'File URL is missing.');
     return;
@@ -52,14 +78,14 @@ async function downloadBinaryDirectly(
 /**
  * Downloads a PDF directly in-place on the current screen without navigating away.
  */
-export async function downloadPdfDirectly(url: string, title = 'bdEduNova_Document'): Promise<void> {
+export async function downloadPdfDirectly(url: string, title = 'BDEduNova_Document'): Promise<void> {
   return downloadBinaryDirectly(url, title, 'pdf', 'application/pdf');
 }
 
 /**
  * Downloads an Excel (.xlsx) file directly in-place on the current screen without navigating away.
  */
-export async function downloadExcelDirectly(url: string, title = 'bdEduNova_Sheet'): Promise<void> {
+export async function downloadExcelDirectly(url: string, title = 'BDEduNova_Sheet'): Promise<void> {
   return downloadBinaryDirectly(
     url,
     title,
@@ -73,7 +99,7 @@ export async function downloadExcelDirectly(url: string, title = 'bdEduNova_Shee
  */
 export async function downloadCsvDirectly(
   csvContent: string,
-  title = 'bdEduNova_Marks'
+  title = 'BDEduNova_Marks'
 ): Promise<void> {
   const safeBase = title.replace(/[^a-zA-Z0-9_-]/g, '_');
 
