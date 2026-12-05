@@ -9,9 +9,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { studentApi } from '@/services/portalApis';
+import { cgpaService } from '@/services/cgpaService';
+import { calculateWeightedCgpaFromBreakdown, formatProbidhanName } from '@/utils/cgpa';
 import { secureStorage } from '@/services/secureStorage';
 import { useAuthStore } from '@/store/authStore';
 import { StudentDashboardSkeleton } from '@/components/common/Skeleton';
+import { SyncStatusBar } from '@/components/common/SyncStatusBar';
+import { syncEngine } from '@/offline/syncEngine';
 import {
   Clock,
   Award,
@@ -27,6 +31,8 @@ import {
   Sun,
   Moon,
   BadgeCheck,
+  Calculator,
+  Building2,
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 
@@ -63,6 +69,11 @@ export default function StudentDashboard() {
   const { data: reminders, refetch: refetchReminders } = useQuery({
     queryKey: ['student-upcoming-reminders'],
     queryFn: () => studentApi.getUpcomingReminders(),
+  });
+
+  const { data: cgpaPerf, refetch: refetchCgpaPerf } = useQuery({
+    queryKey: ['student-cgpa-performance'],
+    queryFn: () => cgpaService.getStudentPerformance(),
   });
 
   const greeting = useMemo(() => getTimeGreeting(), []);
@@ -137,13 +148,16 @@ export default function StudentDashboard() {
   const publishedCount = data?.metrics?.academics?.publishedResultsCount ?? 0;
   const cgpa =
     data?.metrics?.academics?.gpa != null ? data.metrics.academics.gpa.toFixed(2) : '0.00';
+  const liveProbidhanCgpa = cgpaPerf?.breakdown
+    ? calculateWeightedCgpaFromBreakdown(cgpaPerf.breakdown).toFixed(2)
+    : '0.00';
+  const probidhanLabel = cgpaPerf?.probidhan?.name
+    ? formatProbidhanName(cgpaPerf.probidhan.name)
+    : 'Probidhan Calculator';
 
   const enrolledSubjects = data?.enrolledSubjects || [];
   const enrolledCount =
     data?.metrics?.academics?.totalEnrolledSubjects ?? enrolledSubjects.length;
-  const creditHours =
-    enrolledSubjects.reduce((acc, curr) => acc + (Number(curr.credit) || 0), 0) ||
-    enrolledCount * 3;
 
   const recentResults = data?.recentResults || [];
   const recentAttendance = data?.recentAttendance || [];
@@ -171,14 +185,18 @@ export default function StudentDashboard() {
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={() => {
-              refetch();
-              refetchReminders();
-              queryClient.invalidateQueries({ queryKey: ['student-notifications-unread'] });
+              void syncEngine.syncNow().then(() => {
+                void refetch();
+                void refetchReminders();
+                void refetchCgpaPerf();
+                void queryClient.invalidateQueries({ queryKey: ['student-notifications-unread'] });
+              });
             }}
             tintColor="#0a4b32"
           />
         }
       >
+        <SyncStatusBar />
         {isLoading && !data ? (
           <StudentDashboardSkeleton />
         ) : (
@@ -285,7 +303,7 @@ export default function StudentDashboard() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#0a4b32' }}>
-                Welcome to bdEduNova, {firstName}!
+                Welcome to BDEduNova, {firstName}!
               </Text>
               <Text style={{ fontSize: 11.5, color: '#3c4e45', marginTop: 3, lineHeight: 17 }}>
                 Your student account is now active. Track your daily attendance, class diary notes,
@@ -403,9 +421,141 @@ export default function StudentDashboard() {
           </View>
         )}
 
-        {/* 3. 2x2 KPI Metrics Grid */}
+        {/* 3. Overview Cards (5 Cards) */}
+        {/* Row 1: CGPA (Probidhan) + Academic CGPA */}
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
-          {/* Overall Attendance */}
+          {/* 1st: CGPA (Live Probidhan Cumulative CGPA) */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.navigate('/(student)/cgpa')}
+            style={{
+              flex: 1,
+              backgroundColor: '#0a4b32',
+              borderRadius: 18,
+              padding: 14,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: 'rgba(255,255,255,0.14)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Calculator size={16} color="#c48b28" />
+              </View>
+              <ChevronRight size={16} color="#a7f3d0" />
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#a7f3d0' }}>
+              CGPA
+            </Text>
+            <Text style={{ fontSize: 22, fontWeight: '900', color: '#ffffff', marginTop: 2 }}>
+              {liveProbidhanCgpa}{' '}
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#a7f3d0' }}>/ 4.00</Text>
+            </Text>
+            <View
+              style={{
+                height: 1,
+                backgroundColor: 'rgba(255,255,255,0.14)',
+                marginVertical: 10,
+              }}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: '#c48b28',
+                  marginRight: 6,
+                }}
+              />
+              <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '600', color: '#d1fae5', flex: 1 }}>
+                {probidhanLabel}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* 2nd: Academic CGPA */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/(student)/results')}
+            style={{
+              flex: 1,
+              backgroundColor: '#ffffff',
+              borderRadius: 18,
+              padding: 14,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: '#fef8ec',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Award size={16} color="#c48b28" />
+              </View>
+              <ChevronRight size={16} color="#94a3b8" />
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>
+              Academic CGPA
+            </Text>
+            <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17', marginTop: 2 }}>
+              {cgpa}{' '}
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>/ 4.00</Text>
+            </Text>
+            <View
+              style={{
+                height: 1,
+                backgroundColor: '#f1f5f9',
+                marginVertical: 10,
+              }}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: '#c48b28',
+                  marginRight: 6,
+                }}
+              />
+              <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62', flex: 1 }}>
+                {publishedCount > 0 ? `${publishedCount} Results Published` : 'Awaiting evaluations'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Row 2: Overall Attendance + Department */}
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
+          {/* 3rd: Overall Attendance */}
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(student)/attendance')}
@@ -477,74 +627,7 @@ export default function StudentDashboard() {
             </View>
           </TouchableOpacity>
 
-          {/* Academic CGPA */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => router.push('/(student)/results')}
-            style={{
-              flex: 1,
-              backgroundColor: '#ffffff',
-              borderRadius: 18,
-              padding: 14,
-              borderWidth: 1,
-              borderColor: '#e2e8e4',
-            }}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 10,
-              }}
-            >
-              <View
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
-                  backgroundColor: '#fef8ec',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Award size={16} color="#c48b28" />
-              </View>
-              <ChevronRight size={16} color="#94a3b8" />
-            </View>
-            <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>
-              Academic CGPA
-            </Text>
-            <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17', marginTop: 2 }}>
-              {cgpa}{' '}
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>/ 4.00</Text>
-            </Text>
-            <View
-              style={{
-                height: 1,
-                backgroundColor: '#f1f5f9',
-                marginVertical: 10,
-              }}
-            />
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: '#c48b28',
-                  marginRight: 6,
-                }}
-              />
-              <Text style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62' }}>
-                {publishedCount > 0 ? `${publishedCount} Results Published` : 'Awaiting evaluations'}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-          {/* Enrolled Courses */}
+          {/* 4th: Department */}
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(student)/diary')}
@@ -575,16 +658,15 @@ export default function StudentDashboard() {
                   justifyContent: 'center',
                 }}
               >
-                <BookOpen size={16} color="#0a4b32" />
+                <Building2 size={16} color="#0a4b32" />
               </View>
               <ChevronRight size={16} color="#94a3b8" />
             </View>
             <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>
-              Enrolled Courses
+              Department
             </Text>
             <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17', marginTop: 2 }}>
-              {enrolledCount}{' '}
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>Subjects</Text>
+              {deptCode}
             </Text>
             <View
               style={{
@@ -603,77 +685,55 @@ export default function StudentDashboard() {
                   marginRight: 6,
                 }}
               />
-              <Text style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62' }}>
-                {creditHours} Credit Hours
+              <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62', flex: 1 }}>
+                {enrolledCount} Subjects • Sem {semesterNum}
               </Text>
             </View>
           </TouchableOpacity>
+        </View>
 
-          {/* Roll & Registration */}
+        {/* Row 3: Roll & Registration (5th Card) */}
+        <View style={{ marginBottom: 16 }}>
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(student)/profile')}
             style={{
-              flex: 1,
               backgroundColor: '#ffffff',
               borderRadius: 18,
               padding: 14,
               borderWidth: 1,
               borderColor: '#e2e8e4',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
             }}
           >
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 10,
-              }}
-            >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
               <View
                 style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
                   backgroundColor: '#eef2ff',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <GraduationCap size={16} color="#4f46e5" />
+                <GraduationCap size={18} color="#4f46e5" />
               </View>
-              <ChevronRight size={16} color="#94a3b8" />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>
+                  Roll &amp; Registration
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{ fontSize: 17, fontWeight: '900', color: '#0f1f17', marginTop: 1 }}
+                >
+                  Roll: {rollNo} • Reg: {regNo}
+                </Text>
+              </View>
             </View>
-            <Text style={{ fontSize: 12, fontWeight: '600', color: '#5a6b62' }}>
-              Roll &amp; Registration
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{ fontSize: 20, fontWeight: '900', color: '#0f1f17', marginTop: 2 }}
-            >
-              {rollNo}
-            </Text>
-            <View
-              style={{
-                height: 1,
-                backgroundColor: '#f1f5f9',
-                marginVertical: 10,
-              }}
-            />
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: '#4f46e5',
-                  marginRight: 6,
-                }}
-              />
-              <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62', flex: 1 }}>
-                Reg: {regNo}
-              </Text>
-            </View>
+            <ChevronRight size={16} color="#94a3b8" />
           </TouchableOpacity>
         </View>
 
