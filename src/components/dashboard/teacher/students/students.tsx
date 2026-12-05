@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { teacherApi } from '@/services/portalApis';
+import { syncEngine } from '@/offline/syncEngine';
 import { useAuthStore } from '@/store/authStore';
 import { Pagination } from '@/components/common/Pagination';
 import { Skeleton } from '@/components/common/Skeleton';
@@ -122,7 +123,7 @@ export default function TeacherStudentsScreen() {
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={() => {
-              void refetch();
+              void syncEngine.syncNow().then(() => refetch());
             }}
             tintColor="#0a4b32"
           />
