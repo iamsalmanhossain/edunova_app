@@ -12,6 +12,8 @@ import { router } from 'expo-router';
 import { academicFeaturesService, teacherApi } from '@/services/portalApis';
 import { useAuthStore } from '@/store/authStore';
 import { TeacherDashboardSkeleton } from '@/components/common/Skeleton';
+import { SyncStatusBar } from '@/components/common/SyncStatusBar';
+import { syncEngine } from '@/offline/syncEngine';
 import { MasterOverviewModal } from '@/components/dashboard/teacher/home/MasterOverviewModal';
 import {
   BookOpen,
@@ -176,16 +178,19 @@ export default function TeacherDashboard() {
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={() => {
-              void refetch();
-              void refetchStats();
-              void refetchReminders();
-              void refetchResults();
-              void refetchDiary();
+              void syncEngine.syncNow().then(() => {
+                void refetch();
+                void refetchStats();
+                void refetchReminders();
+                void refetchResults();
+                void refetchDiary();
+              });
             }}
             tintColor="#0a4b32"
           />
         }
       >
+        <SyncStatusBar />
         {isLoading && !overview ? (
           <TeacherDashboardSkeleton />
         ) : (
