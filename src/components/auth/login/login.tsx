@@ -142,7 +142,7 @@ export default function LoginScreen() {
       return;
     }
 
-    const success = await biometricService.authenticate('Unlock bdEduNova Portal');
+    const success = await biometricService.authenticate('Unlock BDEduNova Portal');
     if (!success) return;
 
     setLoading(true);
@@ -207,7 +207,7 @@ export default function LoginScreen() {
           }}
           keyboardShouldPersistTaps="handled"
         >
-          {/* bdEduNova Brand Logo + Name */}
+          {/* BDEduNova Brand Logo + Name */}
           <View style={{ alignItems: 'center', marginBottom: 18 }}>
             <View
               style={{
@@ -236,7 +236,7 @@ export default function LoginScreen() {
                 <GraduationCap size={19} color="#c48b28" />
               </View>
               <Text style={{ fontSize: 19, fontWeight: '900', color: '#0f1f17' }}>
-                bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+                BD<Text style={{ color: '#0a4b32' }}>EduNova</Text>
               </Text>
             </View>
 
