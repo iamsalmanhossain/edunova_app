@@ -14,7 +14,7 @@ export const biometricService = {
     }
   },
 
-  async authenticate(promptMessage = 'Authenticate to access bdEduNova'): Promise<boolean> {
+  async authenticate(promptMessage = 'Authenticate to access BDEduNova'): Promise<boolean> {
     if (Platform.OS === 'web') return true;
     try {
       const hasHardware = await this.isHardwareAvailable();
