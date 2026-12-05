@@ -1,8 +1,13 @@
 import { Platform } from 'react-native';
 import { apiClient, API_BASE_URL } from './apiClient';
 import { secureStorage } from './secureStorage';
+import { optimisticWrites } from '../offline/optimisticWrites';
+import { outboxRepo } from '../offline/syncRepo';
+import { syncEngine } from '../offline/syncEngine';
+import { useSyncStore } from '../store/syncStore';
 import {
   AcademicNotification,
+  AuthUser,
   Department,
   Institute,
   UpdateUserProfilePayload,
@@ -134,21 +139,81 @@ export const commonService = {
 
   // B. User Profile (/users/profile)
   async getMyProfile(): Promise<UserProfile> {
-    const res = await apiClient.get<UserProfile | { data?: UserProfile }>('/users/profile');
-    const raw = res.data as unknown;
-    if (
-      raw &&
-      typeof raw === 'object' &&
-      'data' in raw &&
-      (raw as { data?: UserProfile }).data &&
-      !('email' in raw)
-    ) {
-      return (raw as { data: UserProfile }).data;
+    const isOnline = useSyncStore.getState().isOnline;
+    const cached = await secureStorage.getUser<AuthUser>();
+    if (!isOnline && cached) {
+      return cached as unknown as UserProfile;
     }
-    return raw as UserProfile;
+
+    const outboxBefore = await outboxRepo.getAllItems();
+    const hasProfileMutation = outboxBefore.some((m) => m.action === 'UPDATE_STUDENT_PROFILE');
+    if (hasProfileMutation) {
+      await syncEngine.syncNow({ silent: true });
+      const outboxAfter = await outboxRepo.getAllItems();
+      const stillPending = outboxAfter.some((m) => m.action === 'UPDATE_STUDENT_PROFILE');
+      if (stillPending && cached) {
+        return cached as unknown as UserProfile;
+      }
+    }
+
+    try {
+      const res = await apiClient.get<UserProfile | { data?: UserProfile }>('/users/profile');
+      const raw = res.data as unknown;
+      const profile =
+        raw &&
+        typeof raw === 'object' &&
+        'data' in raw &&
+        (raw as { data?: UserProfile }).data &&
+        !('email' in raw)
+          ? (raw as { data: UserProfile }).data
+          : (raw as UserProfile);
+
+      if (profile && cached) {
+        await secureStorage.setUser({ ...cached, ...profile });
+      }
+      return profile;
+    } catch (err) {
+      if (cached) {
+        return cached as unknown as UserProfile;
+      }
+      throw err;
+    }
   },
 
   async updateMyProfile(payload: UpdateUserProfilePayload): Promise<UserProfile> {
+    const cached = await secureStorage.getUser<AuthUser>();
+    if (cached && (cached.role === 'STUDENT' || cached.studentProfile?.id)) {
+      await optimisticWrites.updateStudentProfile(
+        cached.studentProfile?.id,
+        cached.id,
+        payload
+      );
+
+      const spPatch = payload.studentProfile || {};
+      const nextStudentProfile = cached.studentProfile
+        ? {
+            ...cached.studentProfile,
+            ...(spPatch.gender !== undefined ? { gender: spPatch.gender } : {}),
+            ...(spPatch.bloodGroup !== undefined ? { bloodGroup: spPatch.bloodGroup } : {}),
+            ...(spPatch.guardianName !== undefined ? { guardianName: spPatch.guardianName } : {}),
+            ...(spPatch.guardianPhone !== undefined ? { guardianPhone: spPatch.guardianPhone } : {}),
+            ...(spPatch.address !== undefined ? { address: spPatch.address } : {}),
+          }
+        : undefined;
+
+      const updatedUser: AuthUser = {
+        ...cached,
+        ...(payload.name !== undefined ? { name: payload.name } : {}),
+        ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
+        ...(payload.avatarUrl !== undefined ? { avatarUrl: payload.avatarUrl } : {}),
+        studentProfile: nextStudentProfile,
+      };
+      await secureStorage.setUser(updatedUser);
+      await useSyncStore.getState().refreshOutboxState();
+      void syncEngine.syncNow({ silent: true });
+      return updatedUser as unknown as UserProfile;
+    }
+
     const res = await apiClient.patch<UserProfile | { data?: UserProfile }>(
       '/users/profile',
       payload
