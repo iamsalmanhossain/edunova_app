@@ -4,6 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { useAuthStore } from '@/store/authStore';
 import { setSessionExpiredCallback } from '@/services/apiClient';
+import { setSyncQueryClient, syncEngine } from '@/offline/syncEngine';
+import { useSyncStore } from '@/store/syncStore';
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 
@@ -20,14 +22,23 @@ export default function RootLayout() {
   const { initializeAuth, logout } = useAuthStore();
 
   useEffect(() => {
+    setSyncQueryClient(queryClient);
+    void useSyncStore.getState().refreshOutboxState();
+    syncEngine.startNetworkListener();
     initializeAuth();
 
     // Hook session expiration callback
     setSessionExpiredCallback(() => {
       Alert.alert('Session Expired', 'Your institutional login has expired. Please sign in again.');
-      logout();
-      router.replace('/(auth)/login');
+      void logout().then(() => {
+        queryClient.clear();
+        router.replace('/(auth)/login');
+      });
     });
+
+    return () => {
+      syncEngine.stopNetworkListener();
+    };
   }, []);
 
   return (
