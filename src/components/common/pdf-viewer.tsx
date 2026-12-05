@@ -23,9 +23,9 @@ export default function PdfViewerModal() {
   const handleShare = async () => {
     try {
       await Share.share({
-        title: params.title || 'bdEduNova Document',
+        title: params.title || 'BDEduNova Document',
         url: params.url,
-        message: `bdEduNova Institutional Lecture Document: ${params.title || ''}\n${params.url}`,
+        message: `BDEduNova Institutional Lecture Document: ${params.title || ''}\n${params.url}`,
       });
     } catch (e) {
       console.warn('Share error:', e);
@@ -98,7 +98,7 @@ export default function PdfViewerModal() {
             {params.title || 'Institutional Document'}
           </Text>
           <Text style={{ fontSize: 11, color: Colors.text.secondary }}>
-            bdEduNova Official PDF Resource
+            BDEduNova Official PDF Resource
           </Text>
         </View>
 
