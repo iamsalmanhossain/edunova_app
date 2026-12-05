@@ -52,7 +52,7 @@ export function formatAuthErrorMessage(err: unknown): { title: string; message: 
     return {
       title: 'Connection Problem',
       message:
-        'Unable to reach the bdEduNova server. Please check your internet connection and try again.',
+        'Unable to reach the BDEduNova server. Please check your internet connection and try again.',
     };
   }
 
