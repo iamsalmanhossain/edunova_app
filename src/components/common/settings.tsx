@@ -407,7 +407,7 @@ export default function SettingsScreen() {
           <Info size={20} color="#0a4b32" />
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f1f17' }}>
-              bdEduNova Student Portal
+              BDEduNova Student Portal
             </Text>
             <Text style={{ fontSize: 11, color: '#5a6b62', marginTop: 2 }}>
               Version {appVersion} • Platform: {Platform.OS}
