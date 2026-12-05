@@ -1,6 +1,9 @@
 import { apiClient, API_BASE_URL } from './apiClient';
 import { secureStorage } from './secureStorage';
+import { localReadRepo } from '../offline/readRepo';
+import { useSyncStore } from '../store/syncStore';
 import {
+  AuthUser,
   StudentDashboardOverviewData,
   StudentAttendanceStatsData,
   StudentAttendanceHistoryResponse,
@@ -9,6 +12,11 @@ import {
   StudentExamDetailData,
   QueryStudentResultsParams,
 } from '../types';
+
+async function getCurrentStudentId(): Promise<string | undefined> {
+  const user = await secureStorage.getUser<AuthUser>();
+  return user?.studentProfile?.id;
+}
 
 export const studentService = {
   /**
@@ -24,33 +32,52 @@ export const studentService = {
   },
 
   /**
-   * 2. Student Personal Attendance Stats & Breakdown
+   * 2. Student Personal Attendance Stats & Breakdown (Offline-first via SQLite)
    * GET /dashboard/student/attendance/my-stats
    */
   async getAttendanceStats(): Promise<StudentAttendanceStatsData> {
-    const res = await apiClient.get<
-      StudentAttendanceStatsData | { data?: StudentAttendanceStatsData }
-    >('/dashboard/student/attendance/my-stats');
-    const raw = res.data as unknown;
-    if (
-      raw &&
-      typeof raw === 'object' &&
-      'data' in raw &&
-      (raw as { data?: StudentAttendanceStatsData }).data &&
-      !('subjects' in raw)
-    ) {
-      return (raw as { data: StudentAttendanceStatsData }).data;
+    const studentId = await getCurrentStudentId();
+    const hasLocal = await localReadRepo.hasAnyLocalData();
+    const isOnline = useSyncStore.getState().isOnline;
+    if (studentId && (hasLocal || !isOnline)) {
+      return localReadRepo.getStudentAttendanceStats(studentId);
     }
-    return raw as StudentAttendanceStatsData;
+
+    try {
+      const res = await apiClient.get<
+        StudentAttendanceStatsData | { data?: StudentAttendanceStatsData }
+      >('/dashboard/student/attendance/my-stats');
+      const raw = res.data as unknown;
+      if (
+        raw &&
+        typeof raw === 'object' &&
+        'data' in raw &&
+        (raw as { data?: StudentAttendanceStatsData }).data &&
+        !('subjects' in raw)
+      ) {
+        return (raw as { data: StudentAttendanceStatsData }).data;
+      }
+      return raw as StudentAttendanceStatsData;
+    } catch (err) {
+      if (studentId) return localReadRepo.getStudentAttendanceStats(studentId);
+      throw err;
+    }
   },
 
   /**
-   * 3. Student Personal Attendance History Log
+   * 3. Student Personal Attendance History Log (Offline-first via SQLite)
    * GET /dashboard/student/attendance/my-history
    */
   async getAttendanceHistory(
     params?: QueryStudentAttendanceParams
   ): Promise<StudentAttendanceHistoryResponse> {
+    const studentId = await getCurrentStudentId();
+    const hasLocal = await localReadRepo.hasAnyLocalData();
+    const isOnline = useSyncStore.getState().isOnline;
+    if (studentId && (hasLocal || !isOnline)) {
+      return localReadRepo.getStudentAttendanceHistory(studentId, params);
+    }
+
     const query = new URLSearchParams();
     if (params?.subjectId) query.set('subjectId', params.subjectId);
     if (params?.type && params.type !== 'ALL') query.set('type', params.type);
@@ -104,10 +131,17 @@ export const studentService = {
   },
 
   /**
-   * 4. View My Published Results
+   * 4. View My Published Results (Offline-first via SQLite)
    * GET /dashboard/student/results
    */
   async getResults(params?: QueryStudentResultsParams): Promise<StudentResultsResponse> {
+    const studentId = await getCurrentStudentId();
+    const hasLocal = await localReadRepo.hasAnyLocalData();
+    const isOnline = useSyncStore.getState().isOnline;
+    if (studentId && (hasLocal || !isOnline)) {
+      return localReadRepo.getStudentResults(studentId, params);
+    }
+
     const query = new URLSearchParams();
     if (params?.semester != null) query.set('semester', params.semester.toString());
     if (params?.session) query.set('session', params.session);
@@ -133,10 +167,18 @@ export const studentService = {
   },
 
   /**
-   * 5. View Individual Result Details
+   * 5. View Individual Result Details (Offline-first via SQLite)
    * GET /dashboard/student/results/:examId
    */
   async getResultDetails(examId: string): Promise<StudentExamDetailData> {
+    const studentId = await getCurrentStudentId();
+    if (studentId) {
+      const local = await localReadRepo.getStudentResultDetails(studentId, examId);
+      if (local || !useSyncStore.getState().isOnline) {
+        if (local) return local;
+      }
+    }
+
     const res = await apiClient.get<
       StudentExamDetailData | { data?: StudentExamDetailData }
     >(`/dashboard/student/results/${examId}`);
