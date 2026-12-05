@@ -19,6 +19,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { teacherApi } from '@/services/portalApis';
+import { syncEngine } from '@/offline/syncEngine';
 import { useAuthStore } from '@/store/authStore';
 import { TeacherAttendanceSkeleton } from '@/components/common/Skeleton';
 import { Pagination } from '@/components/common/Pagination';
@@ -497,10 +498,12 @@ export default function TeacherAttendanceWorkstation() {
               refetchingEligible || refetchingHistory || refetchingStats || refetchingRegister
             }
             onRefresh={() => {
-              if (activeTab === 'take') void refetchEligible();
-              else if (activeTab === 'history') void refetchHistory();
-              else if (activeTab === 'stats') void refetchStats();
-              else void refetchRegister();
+              void syncEngine.syncNow().then(() => {
+                if (activeTab === 'take') void refetchEligible();
+                else if (activeTab === 'history') void refetchHistory();
+                else if (activeTab === 'stats') void refetchStats();
+                else void refetchRegister();
+              });
             }}
             tintColor="#0a4b32"
           />
