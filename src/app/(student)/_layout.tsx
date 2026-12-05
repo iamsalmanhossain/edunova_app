@@ -1,11 +1,13 @@
-import { Tabs } from 'expo-router';
-import { Award, BookOpen, CalendarCheck, Home, User } from 'lucide-react-native';
+import { Tabs, router } from 'expo-router';
+import { Award, BookOpen, Calculator, CalendarCheck, ChevronRight, Home, User } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
   LayoutChangeEvent,
+  Modal,
   Platform,
+  Pressable,
   Text,
   TouchableOpacity,
   View
@@ -142,28 +144,36 @@ function TabItem({
 function CustomStudentTabBar({ state, emitter, navigateToTab }: CustomTabBarProps) {
   const insets = useSafeAreaInsets();
   const [barWidth, setBarWidth] = useState(0);
-  const tabCount = state.routes.length || 5;
+  const [marksMenuOpen, setMarksMenuOpen] = useState(false);
+  const visibleRoutes = state.routes.filter((r) => r.name in TAB_CONFIG);
+  const activeRouteName = state.routes[state.index]?.name;
+  const effectiveActiveName = activeRouteName === 'cgpa' ? 'results' : activeRouteName;
+  const visibleIndex = visibleRoutes.findIndex((r) => r.name === effectiveActiveName);
+  const hasVisibleActive = visibleIndex >= 0;
+  const tabCount = visibleRoutes.length || 5;
   const tabWidth = barWidth > 0 ? barWidth / tabCount : 0;
 
   const slideX = useRef(new Animated.Value(0)).current;
   const useNativeDriver = Platform.OS !== 'web';
 
   useEffect(() => {
-    if (tabWidth > 0) {
+    if (tabWidth > 0 && hasVisibleActive) {
       Animated.spring(slideX, {
-        toValue: state.index * tabWidth,
+        toValue: visibleIndex * tabWidth,
         friction: 8,
         tension: 75,
         useNativeDriver,
       }).start();
     }
-  }, [state.index, tabWidth]);
+  }, [visibleIndex, hasVisibleActive, tabWidth]);
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
     if (w > 0 && w !== barWidth) {
       setBarWidth(w);
-      slideX.setValue(state.index * (w / tabCount));
+      if (hasVisibleActive) {
+        slideX.setValue(visibleIndex * (w / tabCount));
+      }
     }
   };
 
@@ -201,7 +211,7 @@ function CustomStudentTabBar({ state, emitter, navigateToTab }: CustomTabBarProp
         }}
       >
         {/* Sliding Curved Cutout + Floating Active Circle */}
-        {tabWidth > 0 && (
+        {tabWidth > 0 && hasVisibleActive && (
           <Animated.View
             pointerEvents="none"
             style={{
@@ -247,10 +257,15 @@ function CustomStudentTabBar({ state, emitter, navigateToTab }: CustomTabBarProp
           </Animated.View>
         )}
 
-        {state.routes.map((route, index) => {
-          const isFocused = state.index === index;
+        {visibleRoutes.map((route) => {
+          const isFocused = route.name === effectiveActiveName;
 
           const onPress = () => {
+            if (route.name === 'results') {
+              setMarksMenuOpen((prev) => !prev);
+              return;
+            }
+            setMarksMenuOpen(false);
             const event = emitter.emit({
               type: 'tabPress',
               target: route.key,
@@ -279,6 +294,148 @@ function CustomStudentTabBar({ state, emitter, navigateToTab }: CustomTabBarProp
           );
         })}
       </View>
+
+      {/* Marks Tab 2-Button Menu */}
+      <Modal
+        visible={marksMenuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMarksMenuOpen(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 31, 23, 0.35)',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            paddingBottom: Math.max(insets.bottom, 8) + 84,
+            paddingHorizontal: 16,
+          }}
+        >
+          <Pressable
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+            onPress={() => setMarksMenuOpen(false)}
+          />
+          <View
+            style={{
+              width: '100%',
+              maxWidth: 360,
+              backgroundColor: '#ffffff',
+              borderRadius: 22,
+              padding: 14,
+              borderWidth: 1,
+              borderColor: '#e2e8e4',
+              shadowColor: '#0f1f17',
+              shadowOffset: { width: 0, height: 10 },
+              shadowOpacity: 0.16,
+              shadowRadius: 20,
+              elevation: 14,
+              gap: 10,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '800',
+                color: '#5a6b62',
+                paddingHorizontal: 4,
+              }}
+            >
+              Marks &amp; CGPA
+            </Text>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                setMarksMenuOpen(false);
+                const cgpaRoute = state.routes.find((r) => r.name === 'cgpa');
+                if (cgpaRoute) {
+                  navigateToTab(cgpaRoute.key);
+                } else {
+                  router.navigate('/(student)/cgpa');
+                }
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                backgroundColor: activeRouteName === 'cgpa' ? '#ecfdf5' : '#f8faf9',
+                borderWidth: 1,
+                borderColor: activeRouteName === 'cgpa' ? '#0a4b32' : '#e2e8e4',
+                borderRadius: 16,
+                padding: 13,
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  backgroundColor: '#0a4b32',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Calculator size={18} color="#c48b28" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f1f17' }}>
+                  CGPA Calculator
+                </Text>
+                <Text style={{ fontSize: 11.5, color: '#5a6b62', marginTop: 1 }}>
+                  Probidhan CGPA &amp; Quick Calculator
+                </Text>
+              </View>
+              <ChevronRight size={16} color="#94a3b8" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                setMarksMenuOpen(false);
+                const resultsRoute = state.routes.find((r) => r.name === 'results');
+                if (resultsRoute) {
+                  navigateToTab(resultsRoute.key);
+                } else {
+                  router.navigate('/(student)/results');
+                }
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                backgroundColor: activeRouteName === 'results' ? '#ecfdf5' : '#f8faf9',
+                borderWidth: 1,
+                borderColor: activeRouteName === 'results' ? '#0a4b32' : '#e2e8e4',
+                borderRadius: 16,
+                padding: 13,
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  backgroundColor: '#fef8ec',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Award size={18} color="#c48b28" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f1f17' }}>
+                  Academic Results
+                </Text>
+                <Text style={{ fontSize: 11.5, color: '#5a6b62', marginTop: 1 }}>
+                  Exam Marks &amp; Transcripts
+                </Text>
+              </View>
+              <ChevronRight size={16} color="#94a3b8" />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -298,6 +455,7 @@ export default function StudentLayout() {
         <Tabs.Screen name="results" options={{ title: 'Marks' }} />
         <Tabs.Screen name="diary" options={{ title: 'Notes' }} />
         <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+        <Tabs.Screen name="cgpa" options={{ title: 'CGPA Calculator' }} />
       </Tabs>
     </View>
   );
