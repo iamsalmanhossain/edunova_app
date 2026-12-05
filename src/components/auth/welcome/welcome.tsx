@@ -40,7 +40,7 @@ const SLIDES: OnboardingSlide[] = [
     id: 'potential',
     title: 'Unlock Your Potential',
     description:
-      'Welcome to bdEduNova! Your journey to smart polytechnic learning and digital campus life starts here.',
+      'Welcome to BDEduNova! Your journey to smart polytechnic learning and digital campus life starts here.',
     badgeText: 'BTEB Digital Campus',
     mainIcon: 'cap',
   },
@@ -471,7 +471,7 @@ export default function WelcomeScreen() {
               letterSpacing: -0.4,
             }}
           >
-            bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+            BD<Text style={{ color: '#0a4b32' }}>EduNova</Text>
           </Text>
         </View>
 
