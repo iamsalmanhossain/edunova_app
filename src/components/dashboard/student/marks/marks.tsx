@@ -13,9 +13,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { studentApi } from '@/services/portalApis';
+import { syncEngine } from '@/offline/syncEngine';
 import { useAuthStore } from '@/store/authStore';
-import { downloadPdfDirectly } from '@/utils/downloadPdf';
+import {
+  downloadPdfDirectly,
+  isDeviceOnlineForDownload,
+  showOfflinePdfAlert,
+} from '@/utils/downloadPdf';
 import { StudentResultsSkeleton } from '@/components/common/Skeleton';
 import { Pagination } from '@/components/common/Pagination';
 import {
@@ -33,6 +39,7 @@ import {
   RotateCcw,
   Search,
   Layers,
+  Calculator,
 } from 'lucide-react-native';
 
 const RESULTS_PAGE_SIZE = 15;
@@ -145,6 +152,10 @@ export default function StudentResults() {
   }, [filteredResults, safePage]);
 
   const handleDownloadPdf = async (examId: string, examTitle: string) => {
+    if (!(await isDeviceOnlineForDownload())) {
+      showOfflinePdfAlert();
+      return;
+    }
     try {
       const pdfUrl = await studentApi.getResultPdfUrl(examId);
       await downloadPdfDirectly(pdfUrl, `${examTitle}_Marksheet`);
@@ -181,20 +192,48 @@ export default function StudentResults() {
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={() => {
-              refetch();
+              void syncEngine.syncNow().then(() => refetch());
             }}
             tintColor="#0a4b32"
           />
         }
       >
         {/* Header */}
-        <View style={{ marginBottom: 14 }}>
-          <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17' }}>
-            Academic Transcripts
-          </Text>
-          <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2, lineHeight: 17 }}>
-            Published examination scores, GPA standing & official mark sheets
-          </Text>
+        <View
+          style={{
+            marginBottom: 14,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 22, fontWeight: '900', color: '#0f1f17' }}>
+              Academic Transcripts
+            </Text>
+            <Text style={{ fontSize: 12, color: '#5a6b62', marginTop: 2, lineHeight: 17 }}>
+              Published examination scores, GPA standing & official mark sheets
+            </Text>
+          </View>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.navigate('/(student)/cgpa')}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              backgroundColor: '#0a4b32',
+              paddingHorizontal: 12,
+              paddingVertical: 9,
+              borderRadius: 12,
+            }}
+          >
+            <Calculator size={15} color="#c48b28" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
+              CGPA Calc
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {isLoading ? (
