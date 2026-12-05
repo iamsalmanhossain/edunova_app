@@ -1,0 +1,59 @@
+export type SyncMutationAction =
+  | 'MARK_ATTENDANCE'
+  | 'CREATE_EXAM'
+  | 'SAVE_MARKS'
+  | 'PUBLISH_RESULT'
+  | 'UPDATE_STUDENT_PROFILE';
+
+export type OutboxStatus = 'PENDING' | 'FAILED';
+
+export interface OutboxMutationRecord {
+  clientMutationId: string;
+  action: SyncMutationAction;
+  payload: Record<string, unknown>;
+  clientTimestamp: string;
+  status: OutboxStatus;
+  error?: string | null;
+  retryCount: number;
+  createdAt: number;
+}
+
+export interface SyncPushMutationPayload {
+  clientMutationId: string;
+  action: SyncMutationAction;
+  payload: Record<string, unknown>;
+  clientTimestamp: string;
+}
+
+export interface SyncPushRequest {
+  mutations: SyncPushMutationPayload[];
+}
+
+export type SyncPushItemStatus = 'APPLIED' | 'ALREADY_PROCESSED' | 'FAILED';
+
+export interface SyncPushResultItem {
+  clientMutationId: string;
+  action: SyncMutationAction | string;
+  status: SyncPushItemStatus;
+  error?: string;
+}
+
+export interface SyncPushResponse {
+  serverTime: string;
+  results: SyncPushResultItem[];
+}
+
+export interface SyncChangesPayload {
+  subjects?: Array<Record<string, unknown>>;
+  students?: Array<Record<string, unknown>>;
+  attendanceSessions?: Array<Record<string, unknown>>;
+  attendanceRecords?: Array<Record<string, unknown>>;
+  exams?: Array<Record<string, unknown>>;
+  studentMarks?: Array<Record<string, unknown>>;
+}
+
+export interface SyncPullResponse {
+  serverTime: string;
+  since?: string | null;
+  changes: SyncChangesPayload;
+}
