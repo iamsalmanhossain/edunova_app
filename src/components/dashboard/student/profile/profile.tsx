@@ -1162,7 +1162,7 @@ export default function StudentProfile() {
       <CustomAlertModal
         visible={showLogoutModal}
         title="Sign Out"
-        message="Are you sure you want to exit the bdEduNova portal?"
+        message="Are you sure you want to exit the BDEduNova portal?"
         variant="error"
         cancelText="Cancel"
         buttonText="Sign Out"
