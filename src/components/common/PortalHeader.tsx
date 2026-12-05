@@ -103,7 +103,7 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
           </View>
           <View>
             <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f1f17' }}>
-              bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+              BD<Text style={{ color: '#0a4b32' }}>EduNova</Text>
             </Text>
             <Text style={{ fontSize: 11, fontWeight: '600', color: '#5a6b62' }}>
               {portalLabel} • {todayLabel}
