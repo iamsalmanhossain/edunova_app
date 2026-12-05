@@ -4,6 +4,9 @@ import { secureStorage } from '../services/secureStorage';
 import { refreshAccessToken, setSessionExpiredCallback } from '../services/apiClient';
 import { authService } from '../services/authService';
 import { DEFAULT_INSTITUTE } from '../constants/brand';
+import { clearAllOfflineData } from '../offline/db';
+import { syncEngine } from '../offline/syncEngine';
+import { useSyncStore } from './syncStore';
 
 interface AuthState {
   user: AuthUser | null;
@@ -39,6 +42,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     availableInstitutes: [],
 
     setUser: (user) => {
+      const prevUserId = get().user?.id;
       const resolvedShift: ShiftType =
         user?.studentProfile?.shift || user?.teacherProfile?.shift || 'FIRST_SHIFT';
       const userInstitute = user?.studentProfile?.institute || user?.teacherProfile?.institute;
@@ -56,6 +60,19 @@ export const useAuthStore = create<AuthState>((set, get) => {
             }
           : state.currentInstitute,
       }));
+      if (user) {
+        if (prevUserId && prevUserId !== user.id) {
+          void clearAllOfflineData().then(() => {
+            useSyncStore.getState().reset();
+            void syncEngine.syncNow({ silent: true });
+          });
+          // Trigger initial offline-first sync on app launch when authenticated
+          void useSyncStore.getState().refreshOutboxState();
+          void syncEngine.syncNow({ silent: true });
+        } else {
+          void syncEngine.syncNow({ silent: true });
+        }
+      }
     },
 
     updateUser: (patch) => {
@@ -146,7 +163,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
                 currentInstitute: matched,
                 isLoading: false,
               });
-            } else {
+              // Trigger initial offline-first sync on app launch when authenticated
+          void useSyncStore.getState().refreshOutboxState();
+          void syncEngine.syncNow({ silent: true });
+        } else {
               set({
                 biometricEnabled: isBio,
                 currentInstitute: matched,
@@ -154,6 +174,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
               });
             }
           }
+          // Trigger initial offline-first sync on app launch when authenticated
+          void useSyncStore.getState().refreshOutboxState();
+          void syncEngine.syncNow({ silent: true });
         } else {
           set({
             user: null,
@@ -171,6 +194,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     logout: async () => {
       await authService.logout();
+      await clearAllOfflineData();
+      useSyncStore.getState().reset();
       set({
         user: null,
         isAuthenticated: false,
