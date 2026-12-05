@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, ActivityIndicator, Animated, Easing, Platform } from 'react-native';
-import { Colors } from '@/constants/brand';
+import { View, Animated, Easing, Platform } from 'react-native';
 
 interface SkeletonProps {
   height?: number;
@@ -612,55 +611,132 @@ export const TeacherResultsSkeleton: React.FC = () => {
   );
 };
 
-export const LoadingScreen: React.FC<{ message?: string }> = ({
-  message = 'Loading institutional data...',
-}) => {
+export const StudentCgpaSkeleton: React.FC = () => {
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: Colors.background.canvas,
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 24,
-      }}
-    >
+    <View style={{ gap: 12 }}>
+      {/* Probidhan Selector Skeleton */}
       <View
         style={{
-          width: 64,
-          height: 64,
-          borderRadius: 32,
-          backgroundColor: Colors.primary.deepForest,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: 16,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.15,
-          shadowRadius: 10,
-          elevation: 4,
+          backgroundColor: '#ffffff',
+          borderRadius: 20,
+          padding: 16,
+          borderWidth: 1,
+          borderColor: '#e2e8e4',
+          gap: 12,
         }}
       >
-        <ActivityIndicator size="small" color="#ffffff" />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View style={{ gap: 6 }}>
+            <Skeleton width={110} height={12} borderRadius={6} />
+            <Skeleton width={150} height={18} borderRadius={8} />
+          </View>
+          <Skeleton width={82} height={34} borderRadius={12} />
+        </View>
+        <Skeleton width="100%" height={36} borderRadius={12} />
       </View>
-      <Text
+
+      {/* KPI Row Skeleton */}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: '#e8f0ec',
+            borderRadius: 20,
+            padding: 15,
+            gap: 10,
+          }}
+        >
+          <Skeleton width="65%" height={12} borderRadius={6} />
+          <Skeleton width="75%" height={28} borderRadius={8} />
+          <Skeleton width="80%" height={11} borderRadius={6} />
+        </View>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: '#ffffff',
+            borderRadius: 20,
+            padding: 15,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
+            gap: 10,
+          }}
+        >
+          <Skeleton width="70%" height={12} borderRadius={6} />
+          <Skeleton width="65%" height={26} borderRadius={8} />
+          <Skeleton width="85%" height={11} borderRadius={6} />
+        </View>
+      </View>
+
+      {/* GPA Trend Card Skeleton */}
+      <View
         style={{
-          fontSize: 16,
-          fontWeight: '600',
-          color: Colors.text.primary,
-          marginBottom: 6,
+          backgroundColor: '#ffffff',
+          borderRadius: 20,
+          padding: 15,
+          borderWidth: 1,
+          borderColor: '#e2e8e4',
+          gap: 12,
         }}
       >
-        bdEduNova
-      </Text>
-      <Text
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Skeleton width={32} height={32} borderRadius={16} />
+          <View style={{ gap: 6, flex: 1 }}>
+            <Skeleton width={150} height={14} borderRadius={6} />
+            <Skeleton width={180} height={11} borderRadius={6} />
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Skeleton style={{ flex: 1 }} height={52} borderRadius={12} />
+          <Skeleton style={{ flex: 1 }} height={52} borderRadius={12} />
+        </View>
+      </View>
+
+      {/* 8th Semester Simulator Skeleton */}
+      <View
         style={{
-          fontSize: 13,
-          color: Colors.text.secondary,
+          backgroundColor: '#ffffff',
+          borderRadius: 20,
+          padding: 16,
+          borderWidth: 1,
+          borderColor: '#e2e8e4',
+          gap: 12,
         }}
       >
-        {message}
-      </Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Skeleton width={190} height={16} borderRadius={6} />
+          <Skeleton width={68} height={32} borderRadius={10} />
+        </View>
+        <Skeleton width="100%" height={22} borderRadius={11} />
+      </View>
+
+      {/* Semester Cards Skeleton */}
+      {[0, 1, 2].map((i) => (
+        <View
+          key={i}
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: 18,
+            padding: 14,
+            borderWidth: 1,
+            borderColor: '#e2e8e4',
+            gap: 10,
+          }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Skeleton width={38} height={38} borderRadius={12} />
+              <View style={{ gap: 6 }}>
+                <Skeleton width={115} height={14} borderRadius={6} />
+                <Skeleton width={140} height={11} borderRadius={6} />
+              </View>
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 6 }}>
+              <Skeleton width={56} height={18} borderRadius={8} />
+              <Skeleton width={40} height={16} borderRadius={6} />
+            </View>
+          </View>
+        </View>
+      ))}
     </View>
   );
 };
