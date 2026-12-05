@@ -201,7 +201,7 @@ export default function ResetPasswordScreen() {
                 <GraduationCap size={17} color="#ffffff" />
               </View>
               <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f1f17' }}>
-                bd<Text style={{ color: '#0a4b32' }}>EduNova</Text>
+                BD<Text style={{ color: '#0a4b32' }}>EduNova</Text>
               </Text>
             </View>
           </View>
