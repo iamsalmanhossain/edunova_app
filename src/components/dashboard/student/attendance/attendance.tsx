@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { studentApi } from '@/services/portalApis';
+import { syncEngine } from '@/offline/syncEngine';
 import { StudentAttendanceSkeleton } from '@/components/common/Skeleton';
 import { Pagination } from '@/components/common/Pagination';
 import {
@@ -138,8 +139,10 @@ export default function StudentAttendance() {
           <RefreshControl
             refreshing={refetchingStats || refetchingHistory}
             onRefresh={() => {
-              refetchStats();
-              if (activeTab === 'history') refetchHistory();
+              void syncEngine.syncNow().then(() => {
+                void refetchStats();
+                if (activeTab === 'history') void refetchHistory();
+              });
             }}
             tintColor="#0a4b32"
           />
