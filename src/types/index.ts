@@ -7,6 +7,7 @@ export * from './academic-features';
 export * from './department';
 export * from './institute';
 export * from './notification';
+export * from './cgpa';
 
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED';
 export type UserStatus = 'ACTIVE' | 'PENDING' | 'SUSPENDED' | 'DEACTIVATED';
