@@ -1,0 +1,134 @@
+export const OFFLINE_DB_NAME = 'edunova_offline.db';
+
+export const SCHEMA_STATEMENTS: string[] = [
+  `PRAGMA journal_mode = WAL;`,
+  `PRAGMA foreign_keys = ON;`,
+
+  `CREATE TABLE IF NOT EXISTS subjects (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    code TEXT NOT NULL,
+    semester INTEGER NOT NULL DEFAULT 1,
+    credit REAL DEFAULT 0,
+    departmentId TEXT,
+    instituteId TEXT,
+    updatedAt TEXT,
+    deletedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_subjects_semester ON subjects (semester, deletedAt);`,
+  `CREATE INDEX IF NOT EXISTS idx_subjects_dept ON subjects (departmentId, semester, deletedAt);`,
+
+  `CREATE TABLE IF NOT EXISTS students (
+    id TEXT PRIMARY KEY NOT NULL,
+    userId TEXT,
+    rollNo TEXT NOT NULL,
+    registrationNo TEXT,
+    name TEXT NOT NULL,
+    email TEXT,
+    phone TEXT,
+    avatarUrl TEXT,
+    semester INTEGER NOT NULL DEFAULT 1,
+    shift TEXT NOT NULL DEFAULT 'FIRST_SHIFT',
+    session TEXT,
+    departmentId TEXT,
+    instituteId TEXT,
+    status TEXT DEFAULT 'ACTIVE',
+    updatedAt TEXT,
+    deletedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_students_sem_shift ON students (semester, shift, deletedAt);`,
+  `CREATE INDEX IF NOT EXISTS idx_students_userId ON students (userId);`,
+
+  `CREATE TABLE IF NOT EXISTS attendance_sessions (
+    id TEXT PRIMARY KEY NOT NULL,
+    subjectId TEXT NOT NULL,
+    teacherId TEXT,
+    semester INTEGER NOT NULL DEFAULT 1,
+    shift TEXT NOT NULL DEFAULT 'FIRST_SHIFT',
+    type TEXT NOT NULL DEFAULT 'THEORY',
+    date TEXT NOT NULL,
+    remarks TEXT,
+    updatedAt TEXT,
+    deletedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_att_sessions_subj_sem ON attendance_sessions (subjectId, semester, date, deletedAt);`,
+
+  `CREATE TABLE IF NOT EXISTS attendance_records (
+    id TEXT PRIMARY KEY NOT NULL,
+    sessionId TEXT NOT NULL,
+    studentId TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PRESENT',
+    remarks TEXT,
+    updatedAt TEXT,
+    deletedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_att_records_session ON attendance_records (sessionId, deletedAt);`,
+  `CREATE INDEX IF NOT EXISTS idx_att_records_student ON attendance_records (studentId, deletedAt);`,
+
+  `CREATE TABLE IF NOT EXISTS exams (
+    id TEXT PRIMARY KEY NOT NULL,
+    subjectId TEXT NOT NULL,
+    name TEXT NOT NULL,
+    examType TEXT NOT NULL DEFAULT 'CLASS_TEST',
+    semester INTEGER NOT NULL DEFAULT 1,
+    shift TEXT NOT NULL DEFAULT 'FIRST_SHIFT',
+    session TEXT,
+    totalMarks REAL NOT NULL DEFAULT 100,
+    passMarks REAL NOT NULL DEFAULT 40,
+    status TEXT NOT NULL DEFAULT 'DRAFT',
+    publishedAt TEXT,
+    updatedAt TEXT,
+    deletedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_exams_sem_subj ON exams (semester, subjectId, status, deletedAt);`,
+
+  `CREATE TABLE IF NOT EXISTS student_marks (
+    id TEXT PRIMARY KEY NOT NULL,
+    examId TEXT NOT NULL,
+    studentId TEXT NOT NULL,
+    obtainedMarks REAL NOT NULL DEFAULT 0,
+    grade TEXT,
+    gradePoint REAL,
+    percentage REAL,
+    isPassed INTEGER DEFAULT 1,
+    remarks TEXT,
+    updatedAt TEXT,
+    deletedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_marks_exam ON student_marks (examId, deletedAt);`,
+  `CREATE INDEX IF NOT EXISTS idx_marks_student ON student_marks (studentId, deletedAt);`,
+
+  `CREATE TABLE IF NOT EXISTS sync_metadata (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT
+  );`,
+
+  `CREATE TABLE IF NOT EXISTS outbox (
+    clientMutationId TEXT PRIMARY KEY NOT NULL,
+    action TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    clientTimestamp TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    error TEXT,
+    retryCount INTEGER NOT NULL DEFAULT 0,
+    createdAt INTEGER NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_outbox_status_created ON outbox (status, createdAt);`,
+];
+
+export const ALL_DATA_TABLES = [
+  'subjects',
+  'students',
+  'attendance_sessions',
+  'attendance_records',
+  'exams',
+  'student_marks',
+  'sync_metadata',
+  'outbox',
+] as const;
