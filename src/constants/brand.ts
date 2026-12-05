@@ -1,4 +1,4 @@
-// Official bdEduNova Brand Colors & Design System
+// Official BDEduNova Brand Colors & Design System
 export const Colors = {
   primary: {
     deepForest: '#0a4b32',
