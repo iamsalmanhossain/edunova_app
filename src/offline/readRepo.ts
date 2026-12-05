@@ -1,0 +1,1131 @@
+import { getOfflineDb } from './db';
+import {
+  AttendanceEligibleStudent,
+  AttendanceSessionDetailData,
+  AttendanceSessionHistoryItem,
+  EligibleAttendanceResponse,
+  MarksStudentItem,
+  MarksSubjectItem,
+  QueryStudentAttendanceParams,
+  QueryStudentResultsParams,
+  QueryTeacherStudentsParams,
+  StudentAttendanceHistoryItem,
+  StudentAttendanceHistoryResponse,
+  StudentAttendanceStatsData,
+  StudentExamDetailData,
+  StudentPublishedResultItem,
+  StudentResultsResponse,
+  StudentSubjectAttendanceItem,
+  TeacherAttendanceStatsData,
+  TeacherResultDetailData,
+  TeacherResultListItem,
+  TeacherStudentItem,
+  TeacherSubject,
+} from '../types';
+
+function safeJsonParse<T>(raw: string, fallback: T): T {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function normalizeShift(shift?: string): string | undefined {
+  if (!shift) return undefined;
+  if (shift === 'FIRST') return 'FIRST_SHIFT';
+  if (shift === 'SECOND') return 'SECOND_SHIFT';
+  return shift;
+}
+
+export const localReadRepo = {
+  async hasAnyLocalData(): Promise<boolean> {
+    const db = await getOfflineDb();
+    const row = await db.getFirstAsync<{ cnt: number }>(
+      `SELECT (
+        (SELECT COUNT(*) FROM subjects WHERE deletedAt IS NULL) +
+        (SELECT COUNT(*) FROM students WHERE deletedAt IS NULL) +
+        (SELECT COUNT(*) FROM attendance_sessions WHERE deletedAt IS NULL) +
+        (SELECT COUNT(*) FROM exams WHERE deletedAt IS NULL)
+      ) AS cnt`
+    );
+    return (row?.cnt ?? 0) > 0;
+  },
+
+  async getSubjects(departmentId?: string, semester?: number): Promise<TeacherSubject[]> {
+    const db = await getOfflineDb();
+    const where: string[] = ['deletedAt IS NULL'];
+    const params: (string | number)[] = [];
+
+    if (departmentId) {
+      where.push('(departmentId = ? OR departmentId IS NULL)');
+      params.push(departmentId);
+    }
+    if (semester != null && semester > 0) {
+      where.push('semester = ?');
+      params.push(semester);
+    }
+
+    const rows = await db.getAllAsync<{ rawJson: string; id: string; name: string; code: string; semester: number; credit: number; departmentId: string | null }>(
+      `SELECT id, name, code, semester, credit, departmentId, rawJson FROM subjects WHERE ${where.join(' AND ')} ORDER BY semester ASC, code ASC`,
+      params
+    );
+
+    return rows.map((r) => {
+      const parsed = safeJsonParse<Record<string, unknown>>(r.rawJson, {});
+      return {
+        id: r.id,
+        name: r.name,
+        code: r.code,
+        semester: r.semester,
+        credit: (parsed.credit as string | number | undefined) ?? r.credit,
+        departmentId: r.departmentId ?? undefined,
+      };
+    });
+  },
+
+  async getStudents(params?: QueryTeacherStudentsParams): Promise<{
+    data: TeacherStudentItem[];
+    meta: { total: number; page: number; limit: number; totalPages: number };
+  }> {
+    const db = await getOfflineDb();
+    const where: string[] = ['deletedAt IS NULL'];
+    const sqlParams: (string | number)[] = [];
+
+    if (params?.semester != null && params.semester > 0) {
+      where.push('semester = ?');
+      sqlParams.push(params.semester);
+    }
+    if (params?.search?.trim()) {
+      const q = `%${params.search.trim().toLowerCase()}%`;
+      where.push(`(LOWER(name) LIKE ? OR LOWER(rollNo) LIKE ? OR LOWER(COALESCE(registrationNo, '')) LIKE ?)`);
+      sqlParams.push(q, q, q);
+    }
+
+    const countRow = await db.getFirstAsync<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt FROM students WHERE ${where.join(' AND ')}`,
+      sqlParams
+    );
+    const total = countRow?.cnt ?? 0;
+    const page = params?.page || 1;
+    const limit = params?.limit || 15;
+    const offset = (page - 1) * limit;
+
+    const rows = await db.getAllAsync<{ rawJson: string; id: string; rollNo: string; registrationNo: string | null; semester: number; shift: string; session: string | null; name: string; email: string | null; phone: string | null; avatarUrl: string | null; status: string; userId: string | null }>(
+      `SELECT * FROM students WHERE ${where.join(' AND ')} ORDER BY rollNo ASC LIMIT ? OFFSET ?`,
+      [...sqlParams, limit, offset]
+    );
+
+    const data: TeacherStudentItem[] = rows.map((r) => {
+      const parsed = safeJsonParse<Record<string, unknown>>(r.rawJson, {});
+      const userObj = (parsed.user as Record<string, unknown> | undefined) || {};
+      return {
+        ...(parsed as unknown as TeacherStudentItem),
+        id: r.id,
+        rollNo: r.rollNo,
+        registrationNo: r.registrationNo,
+        semester: r.semester,
+        shift: (r.shift === 'SECOND_SHIFT' ? 'SECOND_SHIFT' : 'FIRST_SHIFT'),
+        session: r.session,
+        user: {
+          id: (userObj.id as string) || r.userId || r.id,
+          name: (userObj.name as string) || r.name,
+          email: (userObj.email as string) || r.email || '',
+          phone: (userObj.phone as string | null) ?? r.phone,
+          avatarUrl: (userObj.avatarUrl as string | null) ?? r.avatarUrl,
+          status: (userObj.status as string) || r.status || 'ACTIVE',
+        },
+      };
+    });
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
+  },
+
+  async getEligibleAttendanceStudents(
+    subjectId: string,
+    semester?: number,
+    shift?: string
+  ): Promise<EligibleAttendanceResponse> {
+    const db = await getOfflineDb();
+    const subjectRow = await db.getFirstAsync<{ id: string; name: string; code: string; semester: number }>(
+      'SELECT id, name, code, semester FROM subjects WHERE id = ? AND deletedAt IS NULL',
+      [subjectId]
+    );
+
+    const resolvedSem = semester || subjectRow?.semester || 1;
+    const resolvedShift = normalizeShift(shift);
+
+    const where: string[] = ['deletedAt IS NULL', 'semester = ?'];
+    const sqlParams: (string | number)[] = [resolvedSem];
+    if (resolvedShift) {
+      where.push('shift = ?');
+      sqlParams.push(resolvedShift);
+    }
+
+    const rows = await db.getAllAsync<{
+      id: string;
+      userId: string | null;
+      instituteId: string | null;
+      departmentId: string | null;
+      rollNo: string;
+      registrationNo: string | null;
+      semester: number;
+      shift: string;
+      session: string | null;
+      name: string;
+      email: string | null;
+      phone: string | null;
+      avatarUrl: string | null;
+      rawJson: string;
+    }>(`SELECT * FROM students WHERE ${where.join(' AND ')} ORDER BY rollNo ASC`, sqlParams);
+
+    const students: AttendanceEligibleStudent[] = rows.map((r) => {
+      const parsed = safeJsonParse<Record<string, unknown>>(r.rawJson, {});
+      const userObj = (parsed.user as Record<string, unknown> | undefined) || {};
+      return {
+        id: r.id,
+        userId: r.userId || (userObj.id as string) || r.id,
+        instituteId: r.instituteId || '',
+        departmentId: r.departmentId || '',
+        rollNo: r.rollNo,
+        registrationNo: r.registrationNo,
+        semester: r.semester,
+        shift: r.shift === 'SECOND_SHIFT' ? 'SECOND_SHIFT' : 'FIRST_SHIFT',
+        session: r.session,
+        user: {
+          id: (userObj.id as string) || r.userId || r.id,
+          name: (userObj.name as string) || r.name,
+          email: (userObj.email as string) || r.email || '',
+          phone: (userObj.phone as string | null) ?? r.phone,
+          avatarUrl: (userObj.avatarUrl as string | null) ?? r.avatarUrl,
+        },
+      };
+    });
+
+    return {
+      subject: subjectRow || { id: subjectId, name: '', code: '', semester: resolvedSem },
+      semester: resolvedSem,
+      shift: resolvedShift === 'SECOND_SHIFT' ? 'SECOND_SHIFT' : 'FIRST_SHIFT',
+      students,
+      totalEligible: students.length,
+    };
+  },
+
+  async getTeacherAttendanceHistory(params?: {
+    subjectId?: string;
+    type?: string;
+    semester?: number;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{
+    sessions: AttendanceSessionHistoryItem[];
+    meta: { total: number; page: number; limit: number; totalPages: number };
+  }> {
+    const db = await getOfflineDb();
+    const where: string[] = ['s.deletedAt IS NULL'];
+    const sqlParams: (string | number)[] = [];
+
+    if (params?.subjectId) {
+      where.push('s.subjectId = ?');
+      sqlParams.push(params.subjectId);
+    }
+    if (params?.type && params.type !== 'ALL') {
+      where.push('s.type = ?');
+      sqlParams.push(params.type);
+    }
+    if (params?.semester) {
+      where.push('s.semester = ?');
+      sqlParams.push(params.semester);
+    }
+    if (params?.startDate) {
+      where.push('s.date >= ?');
+      sqlParams.push(params.startDate);
+    }
+    if (params?.endDate) {
+      where.push('s.date <= ?');
+      sqlParams.push(params.endDate);
+    }
+
+    const countRow = await db.getFirstAsync<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt FROM attendance_sessions s WHERE ${where.join(' AND ')}`,
+      sqlParams
+    );
+    const total = countRow?.cnt ?? 0;
+    const page = params?.page || 1;
+    const limit = params?.limit || 15;
+    const offset = (page - 1) * limit;
+
+    const rows = await db.getAllAsync<{
+      id: string;
+      subjectId: string;
+      semester: number;
+      shift: string;
+      type: string;
+      date: string;
+      remarks: string | null;
+      rawJson: string;
+      subjName: string | null;
+      subjCode: string | null;
+    }>(
+      `SELECT s.*, sub.name AS subjName, sub.code AS subjCode
+       FROM attendance_sessions s
+       LEFT JOIN subjects sub ON sub.id = s.subjectId AND sub.deletedAt IS NULL
+       WHERE ${where.join(' AND ')}
+       ORDER BY s.date DESC, s.updatedAt DESC
+       LIMIT ? OFFSET ?`,
+      [...sqlParams, limit, offset]
+    );
+
+    const sessions: AttendanceSessionHistoryItem[] = [];
+    for (const r of rows) {
+      const parsed = safeJsonParse<Record<string, unknown>>(r.rawJson, {});
+      const recStats = await db.getFirstAsync<{ total: number; present: number }>(
+        `SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'PRESENT' THEN 1 ELSE 0 END) AS present
+         FROM attendance_records WHERE sessionId = ? AND deletedAt IS NULL`,
+        [r.id]
+      );
+      const totalStudents = recStats?.total ?? 0;
+      const presentCount = recStats?.present ?? 0;
+
+      sessions.push({
+        id: r.id,
+        date: r.date,
+        type: r.type === 'PRACTICAL' ? 'PRACTICAL' : 'THEORY',
+        semester: r.semester,
+        shift: r.shift === 'SECOND_SHIFT' ? 'SECOND_SHIFT' : 'FIRST_SHIFT',
+        status: (parsed.status as 'FINALIZED' | 'PENDING') || 'FINALIZED',
+        remarks: r.remarks,
+        createdAt: (parsed.createdAt as string) || r.date,
+        presentCount,
+        totalCount: totalStudents,
+        subject: {
+          id: r.subjectId,
+          name: r.subjName || ((parsed.subject as Record<string, unknown> | undefined)?.name as string) || '',
+          code: r.subjCode || ((parsed.subject as Record<string, unknown> | undefined)?.code as string) || '',
+          semester: r.semester,
+        },
+        _count: {
+          records: totalStudents,
+        },
+      });
+    }
+
+    return {
+      sessions,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
+  },
+
+  async getSessionDetails(sessionId: string): Promise<AttendanceSessionDetailData | null> {
+    const db = await getOfflineDb();
+    const row = await db.getFirstAsync<{
+      id: string;
+      subjectId: string;
+      semester: number;
+      shift: string;
+      type: string;
+      date: string;
+      remarks: string | null;
+      rawJson: string;
+      subjName: string | null;
+      subjCode: string | null;
+    }>(
+      `SELECT s.*, sub.name AS subjName, sub.code AS subjCode
+       FROM attendance_sessions s
+       LEFT JOIN subjects sub ON sub.id = s.subjectId AND sub.deletedAt IS NULL
+       WHERE s.id = ? AND s.deletedAt IS NULL`,
+      [sessionId]
+    );
+    if (!row) return null;
+
+    const recordRows = await db.getAllAsync<{
+      id: string;
+      studentId: string;
+      status: string;
+      remarks: string | null;
+      stuName: string | null;
+      rollNo: string | null;
+      registrationNo: string | null;
+      stuSem: number | null;
+      stuShift: string | null;
+      stuEmail: string | null;
+      stuPhone: string | null;
+      stuUserId: string | null;
+    }>(
+      `SELECT r.id, r.studentId, r.status, r.remarks,
+              st.name AS stuName, st.rollNo, st.registrationNo,
+              st.semester AS stuSem, st.shift AS stuShift,
+              st.email AS stuEmail, st.phone AS stuPhone, st.userId AS stuUserId
+       FROM attendance_records r
+       LEFT JOIN students st ON st.id = r.studentId AND st.deletedAt IS NULL
+       WHERE r.sessionId = ? AND r.deletedAt IS NULL
+       ORDER BY st.rollNo ASC`,
+      [sessionId]
+    );
+
+    const parsed = safeJsonParse<Record<string, unknown>>(row.rawJson, {});
+    const presentCount = recordRows.filter((x) => x.status === 'PRESENT').length;
+    const absentCount = recordRows.length - presentCount;
+
+    return {
+      session: {
+        id: row.id,
+        date: row.date,
+        type: row.type === 'PRACTICAL' ? 'PRACTICAL' : 'THEORY',
+        semester: row.semester,
+        shift: row.shift === 'SECOND_SHIFT' ? 'SECOND_SHIFT' : 'FIRST_SHIFT',
+        status: (parsed.status as string) || 'FINALIZED',
+        remarks: row.remarks,
+        createdAt: (parsed.createdAt as string) || row.date,
+        subject: {
+          id: row.subjectId,
+          name: row.subjName || '',
+          code: row.subjCode || '',
+          semester: row.semester,
+        },
+        records: recordRows.map((rec) => ({
+          id: rec.id,
+          status: rec.status === 'ABSENT' ? 'ABSENT' : 'PRESENT',
+          remarks: rec.remarks,
+          student: {
+            id: rec.studentId,
+            rollNo: rec.rollNo || '',
+            registrationNo: rec.registrationNo,
+            semester: rec.stuSem ?? row.semester,
+            shift: rec.stuShift || row.shift,
+            user: {
+              id: rec.stuUserId || rec.studentId,
+              name: rec.stuName || 'Student',
+              email: rec.stuEmail || '',
+              phone: rec.stuPhone,
+            },
+          },
+        })),
+      },
+      summary: {
+        total: recordRows.length,
+        presentCount,
+        absentCount,
+        attendanceRate:
+          recordRows.length > 0 ? Math.round((presentCount / recordRows.length) * 100) : 0,
+      },
+    };
+  },
+
+  async getTeacherAttendanceStats(): Promise<TeacherAttendanceStatsData> {
+    const db = await getOfflineDb();
+    const subjects = await db.getAllAsync<{ id: string; name: string; code: string; semester: number }>(
+      'SELECT id, name, code, semester FROM subjects WHERE deletedAt IS NULL ORDER BY semester ASC, code ASC'
+    );
+
+    const resultSubjects: TeacherAttendanceStatsData['subjects'] = [];
+    for (const sub of subjects) {
+      const sessCounts = await db.getFirstAsync<{
+        total: number;
+        theory: number;
+        practical: number;
+      }>(
+        `SELECT COUNT(*) AS total,
+                SUM(CASE WHEN type = 'THEORY' THEN 1 ELSE 0 END) AS theory,
+                SUM(CASE WHEN type = 'PRACTICAL' THEN 1 ELSE 0 END) AS practical
+         FROM attendance_sessions WHERE subjectId = ? AND deletedAt IS NULL`,
+        [sub.id]
+      );
+      const totalSessionsHeld = sessCounts?.total ?? 0;
+      if (totalSessionsHeld === 0) continue;
+
+      const recCounts = await db.getFirstAsync<{ total: number; present: number }>(
+        `SELECT COUNT(*) AS total, SUM(CASE WHEN r.status = 'PRESENT' THEN 1 ELSE 0 END) AS present
+         FROM attendance_records r
+         INNER JOIN attendance_sessions s ON s.id = r.sessionId AND s.deletedAt IS NULL
+         WHERE s.subjectId = ? AND r.deletedAt IS NULL`,
+        [sub.id]
+      );
+      const totalRec = recCounts?.total ?? 0;
+      const presentRec = recCounts?.present ?? 0;
+
+      resultSubjects.push({
+        subjectId: sub.id,
+        subjectName: sub.name,
+        subjectCode: sub.code,
+        semester: sub.semester,
+        totalSessionsHeld,
+        theorySessionsHeld: sessCounts?.theory ?? 0,
+        practicalSessionsHeld: sessCounts?.practical ?? 0,
+        averageAttendanceRate: totalRec > 0 ? Math.round((presentRec / totalRec) * 100) : 0,
+      });
+    }
+
+    return {
+      scope: {
+        instituteId: '',
+        departmentId: '',
+        shift: 'FIRST_SHIFT',
+      },
+      subjects: resultSubjects,
+    };
+  },
+
+  async getTeacherResults(params?: {
+    semester?: number;
+    subjectId?: string;
+    status?: string;
+    examType?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{
+    results: TeacherResultListItem[];
+    meta: { total: number; page: number; limit: number; totalPages: number };
+  }> {
+    const db = await getOfflineDb();
+    const where: string[] = ['e.deletedAt IS NULL'];
+    const sqlParams: (string | number)[] = [];
+
+    if (params?.semester) {
+      where.push('e.semester = ?');
+      sqlParams.push(params.semester);
+    }
+    if (params?.subjectId) {
+      where.push('e.subjectId = ?');
+      sqlParams.push(params.subjectId);
+    }
+    if (params?.status && params.status !== 'ALL') {
+      where.push('e.status = ?');
+      sqlParams.push(params.status);
+    }
+    if (params?.examType && params.examType !== 'ALL') {
+      where.push('e.examType = ?');
+      sqlParams.push(params.examType);
+    }
+    if (params?.search?.trim()) {
+      const q = `%${params.search.trim().toLowerCase()}%`;
+      where.push(`(LOWER(e.name) LIKE ? OR LOWER(COALESCE(sub.name, '')) LIKE ? OR LOWER(COALESCE(sub.code, '')) LIKE ?)`);
+      sqlParams.push(q, q, q);
+    }
+
+    const countRow = await db.getFirstAsync<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt FROM exams e LEFT JOIN subjects sub ON sub.id = e.subjectId AND sub.deletedAt IS NULL WHERE ${where.join(' AND ')}`,
+      sqlParams
+    );
+    const total = countRow?.cnt ?? 0;
+    const page = params?.page || 1;
+    const limit = params?.limit || 10;
+    const offset = (page - 1) * limit;
+
+    const rows = await db.getAllAsync<{
+      id: string;
+      subjectId: string;
+      name: string;
+      examType: string;
+      semester: number;
+      shift: string;
+      session: string | null;
+      totalMarks: number;
+      passMarks: number;
+      status: string;
+      publishedAt: string | null;
+      rawJson: string;
+      subjName: string | null;
+      subjCode: string | null;
+    }>(
+      `SELECT e.*, sub.name AS subjName, sub.code AS subjCode
+       FROM exams e
+       LEFT JOIN subjects sub ON sub.id = e.subjectId AND sub.deletedAt IS NULL
+       WHERE ${where.join(' AND ')}
+       ORDER BY e.updatedAt DESC, e.name ASC
+       LIMIT ? OFFSET ?`,
+      [...sqlParams, limit, offset]
+    );
+
+    const results: TeacherResultListItem[] = [];
+    for (const r of rows) {
+      const parsed = safeJsonParse<Record<string, unknown>>(r.rawJson, {});
+      const markStats = await db.getFirstAsync<{ cnt: number; avgMarks: number | null; passed: number }>(
+        `SELECT COUNT(*) AS cnt, AVG(obtainedMarks) AS avgMarks, SUM(CASE WHEN isPassed = 1 THEN 1 ELSE 0 END) AS passed
+         FROM student_marks WHERE examId = ? AND deletedAt IS NULL`,
+        [r.id]
+      );
+      const entered = markStats?.cnt ?? 0;
+      results.push({
+        ...(parsed as unknown as TeacherResultListItem),
+        id: r.id,
+        name: r.name,
+        examType: r.examType as TeacherResultListItem['examType'],
+        semester: r.semester,
+        shift: r.shift === 'SECOND_SHIFT' ? 'SECOND_SHIFT' : 'FIRST_SHIFT',
+        session: r.session || '',
+        totalMarks: r.totalMarks,
+        passMarks: r.passMarks,
+        status: r.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+        publishedAt: r.publishedAt,
+        subject: {
+          id: r.subjectId,
+          name: r.subjName || ((parsed.subject as Record<string, unknown> | undefined)?.name as string) || '',
+          code: r.subjCode || ((parsed.subject as Record<string, unknown> | undefined)?.code as string) || '',
+        },
+        stats:
+          entered > 0
+            ? {
+                marksEnteredCount: entered,
+                averageMarks: markStats?.avgMarks != null ? Number(markStats.avgMarks.toFixed(1)) : 0,
+                passRate: Math.round(((markStats?.passed ?? 0) / entered) * 100),
+              }
+            : (parsed.stats as TeacherResultListItem['stats']),
+      });
+    }
+
+    return {
+      results,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
+  },
+
+  async getTeacherResultDetails(examId: string): Promise<TeacherResultDetailData | null> {
+    const db = await getOfflineDb();
+    const row = await db.getFirstAsync<{
+      id: string;
+      subjectId: string;
+      name: string;
+      examType: string;
+      semester: number;
+      shift: string;
+      session: string | null;
+      totalMarks: number;
+      passMarks: number;
+      status: string;
+      publishedAt: string | null;
+      subjName: string | null;
+      subjCode: string | null;
+    }>(
+      `SELECT e.*, sub.name AS subjName, sub.code AS subjCode
+       FROM exams e
+       LEFT JOIN subjects sub ON sub.id = e.subjectId AND sub.deletedAt IS NULL
+       WHERE e.id = ? AND e.deletedAt IS NULL`,
+      [examId]
+    );
+    if (!row) return null;
+
+    const markRows = await db.getAllAsync<{
+      id: string;
+      studentId: string;
+      obtainedMarks: number;
+      grade: string | null;
+      gradePoint: number | null;
+      percentage: number | null;
+      isPassed: number;
+      remarks: string | null;
+      updatedAt: string | null;
+      stuName: string | null;
+      rollNo: string | null;
+      registrationNo: string | null;
+      stuUserId: string | null;
+      stuSem: number | null;
+      stuShift: string | null;
+      stuSession: string | null;
+    }>(
+      `SELECT m.*, st.name AS stuName, st.rollNo, st.registrationNo,
+              st.userId AS stuUserId, st.semester AS stuSem, st.shift AS stuShift, st.session AS stuSession
+       FROM student_marks m
+       LEFT JOIN students st ON st.id = m.studentId AND st.deletedAt IS NULL
+       WHERE m.examId = ? AND m.deletedAt IS NULL
+       ORDER BY st.rollNo ASC`,
+      [examId]
+    );
+
+    const totalEntered = markRows.length;
+
+    return {
+      exam: {
+        id: row.id,
+        name: row.name,
+        examType: row.examType as TeacherResultDetailData['exam']['examType'],
+        semester: row.semester,
+        shift: row.shift === 'SECOND_SHIFT' ? 'SECOND_SHIFT' : 'FIRST_SHIFT',
+        session: row.session || '',
+        totalMarks: row.totalMarks,
+        passMarks: row.passMarks,
+        status: row.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+        publishedAt: row.publishedAt,
+        subject: {
+          id: row.subjectId,
+          name: row.subjName || '',
+          code: row.subjCode || '',
+        },
+        department: { id: '', name: '', code: '' },
+        institute: { id: '', name: '', code: '' },
+      },
+      stats: {
+        totalEligibleStudents: totalEntered,
+        marksEnteredCount: totalEntered,
+        pendingMarksCount: 0,
+      },
+      students: markRows.map((m) => ({
+        studentId: m.studentId,
+        userId: m.stuUserId || m.studentId,
+        name: m.stuName || 'Student',
+        rollNo: m.rollNo || '',
+        registrationNo: m.registrationNo,
+        semester: m.stuSem ?? row.semester,
+        shift: m.stuShift === 'SECOND_SHIFT' ? 'SECOND_SHIFT' : 'FIRST_SHIFT',
+        session: m.stuSession,
+        marksEntry: {
+          id: m.id,
+          obtainedMarks: m.obtainedMarks,
+          totalMarks: row.totalMarks,
+          percentage:
+            m.percentage ??
+            (row.totalMarks > 0 ? Number(((m.obtainedMarks / row.totalMarks) * 100).toFixed(1)) : 0),
+          grade: m.grade || 'N/A',
+          gradePoint: m.gradePoint ?? 0,
+          remarks: m.remarks,
+          status: m.isPassed === 1 ? 'PASSED' : 'FAILED',
+          updatedAt: m.updatedAt || new Date().toISOString(),
+        },
+      })),
+    };
+  },
+
+  async getMarksSubjects(
+    semester?: number,
+    search?: string
+  ): Promise<{ data: MarksSubjectItem[]; total: number }> {
+    const subjects = await this.getSubjects(undefined, semester);
+    const q = search?.trim().toLowerCase();
+    const filtered = q
+      ? subjects.filter(
+          (s) => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)
+        )
+      : subjects;
+
+    return {
+      data: filtered.map((s) => ({
+        id: s.id,
+        name: s.name,
+        code: s.code,
+        semester: s.semester,
+        credit: typeof s.credit === 'number' ? s.credit : Number(s.credit) || undefined,
+      })),
+      total: filtered.length,
+    };
+  },
+
+  async getMarksStudents(params: {
+    semester: number;
+    shift?: string;
+    search?: string;
+  }): Promise<{ students: MarksStudentItem[]; total: number }> {
+    const db = await getOfflineDb();
+    const where: string[] = ['deletedAt IS NULL', 'semester = ?'];
+    const sqlParams: (string | number)[] = [params.semester];
+
+    const resolvedShift = normalizeShift(params.shift);
+    if (resolvedShift) {
+      where.push('shift = ?');
+      sqlParams.push(resolvedShift);
+    }
+    if (params.search?.trim()) {
+      const q = `%${params.search.trim().toLowerCase()}%`;
+      where.push(`(LOWER(name) LIKE ? OR LOWER(rollNo) LIKE ?)`);
+      sqlParams.push(q, q);
+    }
+
+    const rows = await db.getAllAsync<{
+      id: string;
+      rollNo: string;
+      registrationNo: string | null;
+      name: string;
+      semester: number;
+      shift: string;
+      session: string | null;
+      email: string | null;
+      phone: string | null;
+    }>(`SELECT * FROM students WHERE ${where.join(' AND ')} ORDER BY rollNo ASC`, sqlParams);
+
+    const students: MarksStudentItem[] = rows.map((r) => ({
+      studentId: r.id,
+      rollNo: r.rollNo,
+      registrationNo: r.registrationNo,
+      name: r.name,
+      semester: r.semester,
+      shift: r.shift === 'SECOND_SHIFT' ? 'SECOND_SHIFT' : 'FIRST_SHIFT',
+      session: r.session ?? undefined,
+    }));
+
+    return { students, total: students.length };
+  },
+
+  async getStudentAttendanceStats(studentId: string): Promise<StudentAttendanceStatsData> {
+    const db = await getOfflineDb();
+    const rows = await db.getAllAsync<{
+      status: string;
+      type: string;
+      subjectId: string;
+      subjName: string | null;
+      subjCode: string | null;
+      semester: number;
+      credit: number | null;
+    }>(
+      `SELECT r.status, s.type, s.subjectId, sub.name AS subjName, sub.code AS subjCode, s.semester, sub.credit
+       FROM attendance_records r
+       INNER JOIN attendance_sessions s ON s.id = r.sessionId AND s.deletedAt IS NULL
+       LEFT JOIN subjects sub ON sub.id = s.subjectId AND sub.deletedAt IS NULL
+       WHERE r.studentId = ? AND r.deletedAt IS NULL`,
+      [studentId]
+    );
+
+    const bySubject = new Map<string, StudentSubjectAttendanceItem>();
+    let totalClasses = 0;
+    let totalPresent = 0;
+    let totalAbsent = 0;
+
+    for (const row of rows) {
+      totalClasses += 1;
+      const isPresent = row.status === 'PRESENT';
+      if (isPresent) totalPresent += 1;
+      else totalAbsent += 1;
+
+      let item = bySubject.get(row.subjectId);
+      if (!item) {
+        item = {
+          subjectId: row.subjectId,
+          subjectName: row.subjName || 'Subject',
+          subjectCode: row.subjCode || '',
+          semester: row.semester,
+          credit: row.credit ?? 0,
+          totalClassesHeld: 0,
+          presentClasses: 0,
+          absentClasses: 0,
+          attendancePercentage: 0,
+          breakdown: {
+            theory: { classesHeld: 0, present: 0, absent: 0, percentage: 0 },
+            practical: { classesHeld: 0, present: 0, absent: 0, percentage: 0 },
+          },
+        };
+        bySubject.set(row.subjectId, item);
+      }
+
+      item.totalClassesHeld += 1;
+      if (isPresent) item.presentClasses += 1;
+      else item.absentClasses += 1;
+      item.attendancePercentage = Math.round((item.presentClasses / item.totalClassesHeld) * 100);
+
+      const target = row.type === 'PRACTICAL' ? item.breakdown.practical : item.breakdown.theory;
+      target.classesHeld += 1;
+      if (isPresent) target.present += 1;
+      else target.absent += 1;
+      target.percentage = Math.round((target.present / target.classesHeld) * 100);
+    }
+
+    const overallPct = totalClasses > 0 ? Math.round((totalPresent / totalClasses) * 100) : 0;
+
+    return {
+      summary: {
+        totalClassesHeld: totalClasses,
+        totalPresent,
+        totalAbsent,
+        attendancePercentage: overallPct,
+        overallPercentage: overallPct,
+      },
+      overallPercentage: overallPct,
+      subjects: Array.from(bySubject.values()),
+    };
+  },
+
+  async getStudentAttendanceHistory(
+    studentId: string,
+    params?: QueryStudentAttendanceParams
+  ): Promise<StudentAttendanceHistoryResponse> {
+    const db = await getOfflineDb();
+    const where: string[] = ['r.studentId = ?', 'r.deletedAt IS NULL', 's.deletedAt IS NULL'];
+    const sqlParams: (string | number)[] = [studentId];
+
+    if (params?.subjectId) {
+      where.push('s.subjectId = ?');
+      sqlParams.push(params.subjectId);
+    }
+    if (params?.type && params.type !== 'ALL') {
+      where.push('s.type = ?');
+      sqlParams.push(params.type);
+    }
+    if (params?.startDate) {
+      where.push('s.date >= ?');
+      sqlParams.push(params.startDate);
+    }
+    if (params?.endDate) {
+      where.push('s.date <= ?');
+      sqlParams.push(params.endDate);
+    }
+
+    const countRow = await db.getFirstAsync<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt
+       FROM attendance_records r
+       INNER JOIN attendance_sessions s ON s.id = r.sessionId
+       WHERE ${where.join(' AND ')}`,
+      sqlParams
+    );
+    const total = countRow?.cnt ?? 0;
+    const page = params?.page || 1;
+    const limit = params?.limit || 15;
+    const offset = (page - 1) * limit;
+
+    const rows = await db.getAllAsync<{
+      id: string;
+      status: string;
+      remarks: string | null;
+      updatedAt: string | null;
+      sessionId: string;
+      date: string;
+      type: string;
+      semester: number;
+      shift: string;
+      subjectId: string;
+      subjName: string | null;
+      subjCode: string | null;
+    }>(
+      `SELECT r.id, r.status, r.remarks, r.updatedAt, s.id AS sessionId, s.date, s.type, s.semester, s.shift, s.subjectId,
+              sub.name AS subjName, sub.code AS subjCode
+       FROM attendance_records r
+       INNER JOIN attendance_sessions s ON s.id = r.sessionId
+       LEFT JOIN subjects sub ON sub.id = s.subjectId AND sub.deletedAt IS NULL
+       WHERE ${where.join(' AND ')}
+       ORDER BY s.date DESC
+       LIMIT ? OFFSET ?`,
+      [...sqlParams, limit, offset]
+    );
+
+    const data: StudentAttendanceHistoryItem[] = rows.map((r) => ({
+      id: r.id,
+      status: (r.status as StudentAttendanceHistoryItem['status']) || 'PRESENT',
+      remarks: r.remarks,
+      createdAt: r.updatedAt || r.date,
+      session: {
+        id: r.sessionId,
+        date: r.date,
+        type: r.type === 'PRACTICAL' ? 'PRACTICAL' : 'THEORY',
+        semester: r.semester,
+        shift: r.shift,
+        subject: {
+          id: r.subjectId,
+          name: r.subjName || 'Subject',
+          code: r.subjCode || '',
+        },
+      },
+    }));
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
+  },
+
+  async getStudentResults(
+    studentId: string,
+    params?: QueryStudentResultsParams
+  ): Promise<StudentResultsResponse> {
+    const db = await getOfflineDb();
+    const where: string[] = [
+      'm.studentId = ?',
+      'm.deletedAt IS NULL',
+      'e.deletedAt IS NULL',
+      "e.status = 'PUBLISHED'",
+    ];
+    const sqlParams: (string | number)[] = [studentId];
+
+    if (params?.semester != null) {
+      where.push('e.semester = ?');
+      sqlParams.push(params.semester);
+    }
+    if (params?.subjectId) {
+      where.push('e.subjectId = ?');
+      sqlParams.push(params.subjectId);
+    }
+    if (params?.examType && params.examType !== 'ALL') {
+      where.push('e.examType = ?');
+      sqlParams.push(params.examType);
+    }
+
+    const rows = await db.getAllAsync<{
+      markId: string;
+      examId: string;
+      obtainedMarks: number;
+      percentage: number | null;
+      grade: string | null;
+      gradePoint: number | null;
+      isPassed: number;
+      remarks: string | null;
+      examName: string;
+      examType: string;
+      semester: number;
+      shift: string;
+      session: string | null;
+      totalMarks: number;
+      publishedAt: string | null;
+      subjectId: string;
+      subjName: string | null;
+      subjCode: string | null;
+    }>(
+      `SELECT m.id AS markId, m.examId, m.obtainedMarks, m.percentage, m.grade, m.gradePoint, m.isPassed, m.remarks,
+              e.name AS examName, e.examType, e.semester, e.shift, e.session, e.totalMarks, e.publishedAt, e.subjectId,
+              sub.name AS subjName, sub.code AS subjCode
+       FROM student_marks m
+       INNER JOIN exams e ON e.id = m.examId
+       LEFT JOIN subjects sub ON sub.id = e.subjectId AND sub.deletedAt IS NULL
+       WHERE ${where.join(' AND ')}
+       ORDER BY e.publishedAt DESC, e.name ASC`,
+      sqlParams
+    );
+
+    let passedCount = 0;
+    let failedCount = 0;
+    let gpSum = 0;
+
+    const results: StudentPublishedResultItem[] = rows.map((r) => {
+      if (r.isPassed === 1) passedCount += 1;
+      else failedCount += 1;
+      gpSum += r.gradePoint ?? 0;
+
+      return {
+        markId: r.markId,
+        examId: r.examId,
+        examName: r.examName,
+        examType: r.examType,
+        subject: {
+          id: r.subjectId,
+          name: r.subjName || 'Subject',
+          code: r.subjCode || '',
+        },
+        semester: r.semester,
+        shift: r.shift,
+        session: r.session,
+        totalMarks: r.totalMarks,
+        obtainedMarks: r.obtainedMarks,
+        percentage: r.percentage ?? (r.totalMarks > 0 ? Number(((r.obtainedMarks / r.totalMarks) * 100).toFixed(1)) : 0),
+        grade: r.grade || 'N/A',
+        gradePoint: r.gradePoint ?? 0,
+        remarks: r.remarks,
+        publishedAt: r.publishedAt,
+      };
+    });
+
+    const totalSubjects = results.length;
+    const gpa = totalSubjects > 0 ? Number((gpSum / totalSubjects).toFixed(2)) : 0;
+
+    const stuRow = await db.getFirstAsync<{
+      id: string;
+      name: string;
+      rollNo: string;
+      registrationNo: string | null;
+      semester: number;
+      shift: string;
+      session: string | null;
+    }>('SELECT id, name, rollNo, registrationNo, semester, shift, session FROM students WHERE id = ?', [
+      studentId,
+    ]);
+
+    return {
+      student: {
+        id: stuRow?.id || studentId,
+        name: stuRow?.name || '',
+        rollNo: stuRow?.rollNo || '',
+        registrationNo: stuRow?.registrationNo || '',
+        semester: stuRow?.semester || 1,
+        shift: stuRow?.shift || 'FIRST_SHIFT',
+        session: stuRow?.session,
+      },
+      stats: {
+        totalSubjects,
+        passedCount,
+        failedCount,
+        gpa,
+      },
+      results,
+    };
+  },
+
+  async getStudentResultDetails(
+    studentId: string,
+    examId: string
+  ): Promise<StudentExamDetailData | null> {
+    const db = await getOfflineDb();
+    const row = await db.getFirstAsync<{
+      markId: string;
+      examId: string;
+      obtainedMarks: number;
+      percentage: number | null;
+      grade: string | null;
+      gradePoint: number | null;
+      isPassed: number;
+      remarks: string | null;
+      examName: string;
+      examType: string;
+      semester: number;
+      shift: string;
+      session: string | null;
+      totalMarks: number;
+      passMarks: number;
+      publishedAt: string | null;
+      subjectId: string;
+      subjName: string | null;
+      subjCode: string | null;
+      subjCredit: number | null;
+    }>(
+      `SELECT m.id AS markId, m.examId, m.obtainedMarks, m.percentage, m.grade, m.gradePoint, m.isPassed, m.remarks,
+              e.name AS examName, e.examType, e.semester, e.shift, e.session, e.totalMarks, e.passMarks, e.publishedAt, e.subjectId,
+              sub.name AS subjName, sub.code AS subjCode, sub.credit AS subjCredit
+       FROM student_marks m
+       INNER JOIN exams e ON e.id = m.examId
+       LEFT JOIN subjects sub ON sub.id = e.subjectId AND sub.deletedAt IS NULL
+       WHERE m.studentId = ? AND m.examId = ? AND m.deletedAt IS NULL AND e.deletedAt IS NULL`,
+      [studentId, examId]
+    );
+    if (!row) return null;
+
+    return {
+      markId: row.markId,
+      examId: row.examId,
+      examName: row.examName,
+      examType: row.examType,
+      subject: {
+        id: row.subjectId,
+        name: row.subjName || 'Subject',
+        code: row.subjCode || '',
+      },
+      semester: row.semester,
+      shift: row.shift,
+      session: row.session,
+      totalMarks: row.totalMarks,
+      obtainedMarks: row.obtainedMarks,
+      percentage: row.percentage ?? (row.totalMarks > 0 ? Number(((row.obtainedMarks / row.totalMarks) * 100).toFixed(1)) : 0),
+      grade: row.grade || 'N/A',
+      gradePoint: row.gradePoint ?? 0,
+      remarks: row.remarks,
+      publishedAt: row.publishedAt,
+    };
+  },
+};
