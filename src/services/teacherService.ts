@@ -1,5 +1,10 @@
 import { apiClient, API_BASE_URL } from './apiClient';
 import { secureStorage } from './secureStorage';
+import { localReadRepo } from '../offline/readRepo';
+import { optimisticWrites } from '../offline/optimisticWrites';
+import { syncApplyRepo } from '../offline/syncRepo';
+import { syncEngine } from '../offline/syncEngine';
+import { useSyncStore } from '../store/syncStore';
 import {
   TeacherDashboardOverviewData,
   TeacherStudentItem,
@@ -35,7 +40,7 @@ export const teacherService = {
   },
 
   /**
-   * GET /api/v1/dashboard/teacher/students
+   * GET /api/v1/dashboard/teacher/students (Offline-first via SQLite)
    */
   async getStudents(params?: QueryTeacherStudentsParams): Promise<{
     data: TeacherStudentItem[];
@@ -46,6 +51,12 @@ export const teacherService = {
       totalPages: number;
     };
   }> {
+    const hasLocal = await localReadRepo.hasAnyLocalData();
+    const isOnline = useSyncStore.getState().isOnline;
+    if (hasLocal || !isOnline) {
+      return localReadRepo.getStudents(params);
+    }
+
     const query = new URLSearchParams();
     if (params?.semester) query.set('semester', params.semester.toString());
     if (params?.search) query.set('search', params.search.trim());
@@ -53,52 +64,76 @@ export const teacherService = {
     if (params?.limit) query.set('limit', params.limit.toString());
 
     const qs = query.toString() ? `?${query.toString()}` : '';
-    const res = await apiClient.get<unknown>(`/dashboard/teacher/students${qs}`);
-
-    const raw = res.data as Record<string, unknown> | unknown[];
-    if (Array.isArray(raw)) {
-      return {
-        data: raw as TeacherStudentItem[],
-        meta: (res.meta as { total: number; page: number; limit: number; totalPages: number } | undefined) || {
-          total: raw.length,
-          page: 1,
-          limit: raw.length,
-          totalPages: 1,
-        },
-      };
+    try {
+      const res = await apiClient.get<unknown>(`/dashboard/teacher/students${qs}`);
+      const raw = res.data as Record<string, unknown> | unknown[];
+      if (Array.isArray(raw)) {
+        for (const st of raw as Array<Record<string, unknown>>) {
+          await syncApplyRepo.upsertStudent(st);
+        }
+        return {
+          data: raw as TeacherStudentItem[],
+          meta: (res.meta as { total: number; page: number; limit: number; totalPages: number } | undefined) || {
+            total: raw.length,
+            page: 1,
+            limit: raw.length,
+            totalPages: 1,
+          },
+        };
+      }
+      if (raw && typeof raw === 'object') {
+        const items = (raw as { data?: TeacherStudentItem[] }).data || [];
+        for (const st of items as unknown as Array<Record<string, unknown>>) {
+          await syncApplyRepo.upsertStudent(st);
+        }
+        const meta = (raw as { meta?: { total: number; page: number; limit: number; totalPages: number } }).meta;
+        return {
+          data: Array.isArray(items) ? items : [],
+          meta,
+        };
+      }
+      return { data: [] };
+    } catch {
+      return localReadRepo.getStudents(params);
     }
-    if (raw && typeof raw === 'object') {
-      const items = (raw as { data?: TeacherStudentItem[] }).data || [];
-      const meta = (raw as { meta?: { total: number; page: number; limit: number; totalPages: number } }).meta;
-      return {
-        data: Array.isArray(items) ? items : [],
-        meta,
-      };
-    }
-    return { data: [] };
   },
 
   /**
-   * GET /api/v1/subjects?departmentId=X&semester=Y&limit=100
+   * GET /api/v1/subjects?departmentId=X&semester=Y&limit=100 (Offline-first via SQLite)
    */
   async getSubjects(departmentId: string, semester?: number): Promise<TeacherSubject[]> {
+    const localSubjects = await localReadRepo.getSubjects(departmentId || undefined, semester);
+    const isOnline = useSyncStore.getState().isOnline;
+    if (localSubjects.length > 0 || !isOnline) {
+      return localSubjects;
+    }
+
     const query = new URLSearchParams();
     if (departmentId) query.set('departmentId', departmentId);
     if (semester) query.set('semester', semester.toString());
     query.set('limit', '100');
 
-    const res = await apiClient.get<{ data?: TeacherSubject[]; subjects?: TeacherSubject[] }>(
-      `/subjects?${query.toString()}`
-    );
+    try {
+      const res = await apiClient.get<{ data?: TeacherSubject[]; subjects?: TeacherSubject[] }>(
+        `/subjects?${query.toString()}`
+      );
 
-    if (Array.isArray(res.data)) return res.data;
-    if (res.data && Array.isArray(res.data.data)) return res.data.data;
-    if (res.data && Array.isArray(res.data.subjects)) return res.data.subjects;
-    return [];
+      let list: TeacherSubject[] = [];
+      if (Array.isArray(res.data)) list = res.data;
+      else if (res.data && Array.isArray(res.data.data)) list = res.data.data;
+      else if (res.data && Array.isArray(res.data.subjects)) list = res.data.subjects;
+
+      for (const s of list as unknown as Array<Record<string, unknown>>) {
+        await syncApplyRepo.upsertSubject(s);
+      }
+      return list;
+    } catch {
+      return localSubjects;
+    }
   },
 
   /**
-   * GET /api/v1/dashboard/teacher/attendance/students
+   * GET /api/v1/dashboard/teacher/attendance/students (Offline-first via SQLite)
    */
   async getEligibleAttendanceStudents(
     subjectId: string,
@@ -116,6 +151,12 @@ export const teacherService = {
       };
     }
 
+    const localEligible = await localReadRepo.getEligibleAttendanceStudents(subjectId, semester, shift);
+    const isOnline = useSyncStore.getState().isOnline;
+    if (localEligible.students.length > 0 || !isOnline) {
+      return localEligible;
+    }
+
     const query = new URLSearchParams();
     query.set('subjectId', subjectId);
     if (semester) query.set('semester', semester.toString());
@@ -125,20 +166,28 @@ export const teacherService = {
       query.set('shift', normalizedShift);
     }
 
-    const res = await apiClient.get<EligibleAttendanceResponse>(
-      `/dashboard/teacher/attendance/students?${query.toString()}`
-    );
-    return res.data!;
+    try {
+      const res = await apiClient.get<EligibleAttendanceResponse>(
+        `/dashboard/teacher/attendance/students?${query.toString()}`
+      );
+      if (res.data?.students) {
+        for (const st of res.data.students as unknown as Array<Record<string, unknown>>) {
+          await syncApplyRepo.upsertStudent(st);
+        }
+      }
+      return res.data!;
+    } catch {
+      return localEligible;
+    }
   },
 
   async createAttendanceSession(
     payload: CreateAttendanceSessionPayload
   ): Promise<AttendanceSessionHistoryItem> {
-    const res = await apiClient.post<AttendanceSessionHistoryItem>(
-      '/dashboard/teacher/attendance/sessions',
-      payload
-    );
-    return res.data!;
+    const { session } = await optimisticWrites.markAttendance(payload);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return session;
   },
 
   async getAttendanceHistory(params?: {
@@ -153,6 +202,12 @@ export const teacherService = {
     sessions: AttendanceSessionHistoryItem[];
     meta?: { total: number; page: number; limit: number; totalPages: number };
   }> {
+    const hasLocal = await localReadRepo.hasAnyLocalData();
+    const isOnline = useSyncStore.getState().isOnline;
+    if (hasLocal || !isOnline) {
+      return localReadRepo.getTeacherAttendanceHistory(params);
+    }
+
     const query = new URLSearchParams();
     if (params?.subjectId) query.set('subjectId', params.subjectId);
     if (params?.type && params.type !== 'ALL') query.set('type', params.type);
@@ -163,15 +218,19 @@ export const teacherService = {
     if (params?.limit) query.set('limit', params.limit.toString());
 
     const qs = query.toString() ? `?${query.toString()}` : '';
-    const res = await apiClient.get<{
-      sessions: AttendanceSessionHistoryItem[];
-      meta?: { total: number; page: number; limit: number; totalPages: number };
-    }>(`/dashboard/teacher/attendance/sessions${qs}`);
+    try {
+      const res = await apiClient.get<{
+        sessions: AttendanceSessionHistoryItem[];
+        meta?: { total: number; page: number; limit: number; totalPages: number };
+      }>(`/dashboard/teacher/attendance/sessions${qs}`);
 
-    if (Array.isArray(res.data)) {
-      return { sessions: res.data };
+      if (Array.isArray(res.data)) {
+        return { sessions: res.data };
+      }
+      return res.data || { sessions: [] };
+    } catch {
+      return localReadRepo.getTeacherAttendanceHistory(params);
     }
-    return res.data || { sessions: [] };
   },
 
   async updateAttendanceSession(
@@ -181,14 +240,42 @@ export const teacherService = {
       records: Array<{ studentId: string; status: 'PRESENT' | 'ABSENT'; remarks?: string }>;
     }
   ): Promise<AttendanceSessionDetailData> {
-    const res = await apiClient.patch<AttendanceSessionDetailData>(
-      `/dashboard/teacher/attendance/sessions/${sessionId}`,
-      payload
-    );
-    return res.data!;
+    const existing = await localReadRepo.getSessionDetails(sessionId);
+    await optimisticWrites.markAttendance({
+      sessionId,
+      subjectId: existing?.session.subject.id || '',
+      semester: existing?.session.semester || 1,
+      shift: existing?.session.shift || 'FIRST_SHIFT',
+      type: existing?.session.type || 'THEORY',
+      date: existing?.session.date || new Date().toISOString().split('T')[0],
+      remarks: payload.remarks,
+      records: payload.records,
+    });
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return (await localReadRepo.getSessionDetails(sessionId))!;
   },
 
   async getSessionDetails(sessionId: string): Promise<AttendanceSessionDetailData> {
+    const local = await localReadRepo.getSessionDetails(sessionId);
+    if (local || !useSyncStore.getState().isOnline) {
+      return (
+        local || {
+          session: {
+            id: sessionId,
+            date: '',
+            type: 'THEORY',
+            semester: 1,
+            shift: 'FIRST_SHIFT',
+            status: 'FINALIZED',
+            createdAt: '',
+            subject: { id: '', name: '', code: '', semester: 1 },
+            records: [],
+          },
+          summary: { total: 0, presentCount: 0, absentCount: 0, attendanceRate: 0 },
+        }
+      );
+    }
     const res = await apiClient.get<AttendanceSessionDetailData>(
       `/dashboard/teacher/attendance/sessions/${sessionId}`
     );
@@ -196,10 +283,19 @@ export const teacherService = {
   },
 
   async getAttendanceStats(): Promise<TeacherAttendanceStatsData> {
-    const res = await apiClient.get<TeacherAttendanceStatsData>(
-      '/dashboard/teacher/attendance/stats'
-    );
-    return res.data!;
+    const hasLocal = await localReadRepo.hasAnyLocalData();
+    const isOnline = useSyncStore.getState().isOnline;
+    if (hasLocal || !isOnline) {
+      return localReadRepo.getTeacherAttendanceStats();
+    }
+    try {
+      const res = await apiClient.get<TeacherAttendanceStatsData>(
+        '/dashboard/teacher/attendance/stats'
+      );
+      return res.data!;
+    } catch {
+      return localReadRepo.getTeacherAttendanceStats();
+    }
   },
 
   async preEnrollStudents(payload: PreEnrollStudentsPayload): Promise<{
@@ -216,23 +312,20 @@ export const teacherService = {
   },
 
   async submitResult(payload: SubmitResultPayload): Promise<unknown> {
-    const shiftStr = payload.shift as string | undefined;
-    const normalizedPayload = {
-      ...payload,
-      shift:
-        shiftStr === 'FIRST'
-          ? ('FIRST_SHIFT' as const)
-          : shiftStr === 'SECOND'
-          ? ('SECOND_SHIFT' as const)
-          : payload.shift,
-    };
-    const res = await apiClient.post<unknown>('/dashboard/teacher/results', normalizedPayload);
-    return res.data;
+    const result = await optimisticWrites.createExamAndSaveMarks(payload);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return result;
   },
 
   async bulkSubmitResults(payload: BulkSubmitResultsPayload): Promise<unknown> {
-    const res = await apiClient.post<unknown>('/dashboard/teacher/results/bulk', payload);
-    return res.data;
+    const results = [];
+    for (const item of payload.results) {
+      results.push(await optimisticWrites.createExamAndSaveMarks(item));
+    }
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return results;
   },
 
   async importResultsFromExcel(formData: FormData): Promise<unknown> {
@@ -244,6 +337,12 @@ export const teacherService = {
     results: TeacherResultListItem[];
     meta?: { total: number; page: number; limit: number; totalPages: number };
   }> {
+    const hasLocal = await localReadRepo.hasAnyLocalData();
+    const isOnline = useSyncStore.getState().isOnline;
+    if (hasLocal || !isOnline) {
+      return localReadRepo.getTeacherResults(params);
+    }
+
     const query = new URLSearchParams();
     if (params?.semester) query.set('semester', params.semester.toString());
     if (params?.subjectId) query.set('subjectId', params.subjectId);
@@ -348,15 +447,38 @@ export const teacherService = {
   },
 
   async getResultDetails(id: string): Promise<TeacherResultDetailData> {
+    const local = await localReadRepo.getTeacherResultDetails(id);
+    if (local || !useSyncStore.getState().isOnline) {
+      return (
+        local || {
+          exam: {
+            id,
+            name: 'Assessment',
+            examType: 'CLASS_TEST',
+            semester: 1,
+            shift: 'FIRST_SHIFT',
+            session: '',
+            totalMarks: 100,
+            passMarks: 40,
+            status: 'DRAFT',
+            subject: { id: '', name: '', code: '' },
+            department: { id: '', name: '', code: '' },
+            institute: { id: '', name: '', code: '' },
+          },
+          stats: { totalEligibleStudents: 0, marksEnteredCount: 0, pendingMarksCount: 0 },
+          students: [],
+        }
+      );
+    }
     const res = await apiClient.get<TeacherResultDetailData>(`/dashboard/teacher/results/${id}`);
     return res.data!;
   },
 
   async updatePublicationStatus(id: string, status: 'PUBLISHED' | 'DRAFT'): Promise<unknown> {
-    const res = await apiClient.patch<unknown>(`/dashboard/teacher/results/${id}/publish`, {
-      status,
-    });
-    return res.data;
+    const res = await optimisticWrites.publishResult(id, status);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return res;
   },
 
   async updateSingleMark(
@@ -364,11 +486,14 @@ export const teacherService = {
     studentId: string,
     payload: UpdateSingleMarkPayload
   ): Promise<unknown> {
-    const res = await apiClient.patch<unknown>(
-      `/dashboard/teacher/results/${resultId}/students/${studentId}`,
+    const res = await optimisticWrites.saveMarks(
+      resultId,
+      [{ studentId, obtainedMarks: payload.obtainedMarks, remarks: payload.remarks }],
       payload
     );
-    return res.data;
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return res;
   },
 
   async deleteResult(id: string): Promise<unknown> {
@@ -380,21 +505,31 @@ export const teacherService = {
     semester?: number,
     search?: string
   ): Promise<{ data: MarksSubjectItem[]; total: number }> {
+    const local = await localReadRepo.getMarksSubjects(semester, search);
+    const isOnline = useSyncStore.getState().isOnline;
+    if (local.data.length > 0 || !isOnline) {
+      return local;
+    }
+
     const query = new URLSearchParams();
     if (semester != null && semester > 0) query.set('semester', semester.toString());
     if (search) query.set('search', search);
     const qs = query.toString();
-    const res = await apiClient.get<MarksSubjectItem[] | { data?: MarksSubjectItem[]; total?: number }>(
-      `/dashboard/teacher/marks/subjects${qs ? `?${qs}` : ''}`
-    );
-    const raw = res.data;
-    if (Array.isArray(raw)) {
-      return { data: raw, total: raw.length };
+    try {
+      const res = await apiClient.get<MarksSubjectItem[] | { data?: MarksSubjectItem[]; total?: number }>(
+        `/dashboard/teacher/marks/subjects${qs ? `?${qs}` : ''}`
+      );
+      const raw = res.data;
+      if (Array.isArray(raw)) {
+        return { data: raw, total: raw.length };
+      }
+      return {
+        data: raw?.data || [],
+        total: raw?.total || (raw?.data ? raw.data.length : 0),
+      };
+    } catch {
+      return local;
     }
-    return {
-      data: raw?.data || [],
-      total: raw?.total || (raw?.data ? raw.data.length : 0),
-    };
   },
 
   async getMarksStudents(params: {
@@ -404,6 +539,16 @@ export const teacherService = {
     search?: string;
     subjectId?: string;
   }): Promise<{ students: MarksStudentItem[]; total: number }> {
+    const local = await localReadRepo.getMarksStudents({
+      semester: params.semester,
+      shift: params.shift,
+      search: params.search,
+    });
+    const isOnline = useSyncStore.getState().isOnline;
+    if (local.students.length > 0 || !isOnline) {
+      return local;
+    }
+
     const query = new URLSearchParams();
     query.set('semester', params.semester.toString());
     if (params.session) query.set('session', params.session);
