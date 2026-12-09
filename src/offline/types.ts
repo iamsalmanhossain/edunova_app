@@ -62,6 +62,13 @@ export interface SyncChangesPayload {
   attendanceRecords?: Array<Record<string, unknown>>;
   exams?: Array<Record<string, unknown>>;
   studentMarks?: Array<Record<string, unknown>>;
+  profile?: Record<string, unknown> | null;
+  diaryEntries?: Array<Record<string, unknown>>;
+  notifications?: Array<Record<string, unknown>>;
+  probidhans?: Array<Record<string, unknown>>;
+  studentResults?: Array<Record<string, unknown>>;
+  departments?: Array<Record<string, unknown>>;
+  institutes?: Array<Record<string, unknown>>;
 }
 
 export interface SyncPullResponse {
