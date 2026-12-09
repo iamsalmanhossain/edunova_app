@@ -468,4 +468,144 @@ export const optimisticWrites = {
     return { clientMutationId: mutationId };
   },
 
+  /**
+   * 8. CREATE_DIARY_ENTRY
+   */
+  async createDiaryEntry(
+    payload: CreateDiaryPayload & { shift?: string; departmentId?: string; teacherId?: string }
+  ): Promise<{ entry: ClassDiaryEntry; clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const id = Crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    const shift = payload.shift || 'FIRST_SHIFT';
+
+    const subjRow = await db.getFirstAsync<{ name: string; code: string }>(
+      'SELECT name, code FROM subjects WHERE id = ? AND deletedAt IS NULL',
+      [payload.subjectId]
+    );
+
+    const entryObj: Record<string, unknown> = {
+      id,
+      logId: id,
+      subjectId: payload.subjectId,
+      subjectName: subjRow?.name || 'Subject',
+      subjectCode: subjRow?.code || 'SUB',
+      subject: {
+        id: payload.subjectId,
+        name: subjRow?.name || 'Subject',
+        code: subjRow?.code || 'SUB',
+      },
+      semester: payload.semester,
+      shift,
+      departmentId: payload.departmentId ?? null,
+      teacherId: payload.teacherId ?? null,
+      date: payload.date,
+      entryDate: payload.date,
+      chapter: payload.chapter,
+      topicsTaught: payload.topicsTaught,
+      topicsCovered: payload.topicsTaught,
+      nextClassPlan: payload.nextClassPlan,
+      classNoteUrl: payload.classNoteUrl,
+      notesUrl: payload.classNoteUrl,
+      classNoteTitle: payload.classNoteTitle,
+      hasExam: Boolean(payload.hasExam),
+      hasExamAnnouncement: Boolean(payload.hasExam),
+      examTitle: payload.examTitle,
+      examDate: payload.examDate,
+      examType: payload.examType,
+      examSyllabus: payload.examSyllabus,
+      syllabus: payload.examSyllabus,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    let mutationId = '';
+    await db.withTransactionAsync(async () => {
+      await syncApplyRepo.upsertDiaryEntry(entryObj);
+      const queued = await outboxRepo.enqueue('CREATE_DIARY_ENTRY', {
+        id,
+        ...payload,
+        shift,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return {
+      entry: entryObj as unknown as ClassDiaryEntry,
+      clientMutationId: mutationId,
+    };
+  },
+
+  /**
+   * 9. UPDATE_DIARY_ENTRY
+   */
+  async updateDiaryEntry(
+    id: string,
+    payload: UpdateDiaryPayload
+  ): Promise<{ entry: ClassDiaryEntry; clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+
+    const existing = await db.getFirstAsync<{ rawJson: string }>(
+      'SELECT rawJson FROM diary_entries WHERE id = ? AND deletedAt IS NULL',
+      [id]
+    );
+    let parsed: Record<string, unknown> = {};
+    if (existing) {
+      try {
+        parsed = JSON.parse(existing.rawJson) as Record<string, unknown>;
+      } catch {
+        parsed = { id };
+      }
+    }
+
+    const updatedObj: Record<string, unknown> = {
+      ...parsed,
+      ...payload,
+      id,
+      logId: id,
+      date: payload.date || payload.entryDate || parsed.date,
+      entryDate: payload.entryDate || payload.date || parsed.entryDate,
+      topicsTaught: payload.topicsTaught || payload.topicsCovered || parsed.topicsTaught,
+      topicsCovered: payload.topicsCovered || payload.topicsTaught || parsed.topicsCovered,
+      updatedAt: nowIso,
+    };
+
+    let mutationId = '';
+    await db.withTransactionAsync(async () => {
+      await syncApplyRepo.upsertDiaryEntry(updatedObj);
+      const queued = await outboxRepo.enqueue('UPDATE_DIARY_ENTRY', {
+        id,
+        ...payload,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return {
+      entry: updatedObj as unknown as ClassDiaryEntry,
+      clientMutationId: mutationId,
+    };
+  },
+
+  /**
+   * 10. DELETE_DIARY_ENTRY
+   */
+  async deleteDiaryEntry(id: string): Promise<{ clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+    let mutationId = '';
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('UPDATE diary_entries SET deletedAt = ?, updatedAt = ? WHERE id = ?', [
+        nowIso,
+        nowIso,
+        id,
+      ]);
+      const queued = await outboxRepo.enqueue('DELETE_DIARY_ENTRY', { id });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { clientMutationId: mutationId };
+  },
+
 };
