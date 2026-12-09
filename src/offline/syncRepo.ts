@@ -696,6 +696,67 @@ export const syncApplyRepo = {
       for (const inst of changes.institutes || []) {
         await this.upsertInstitute(inst);
       }
+
+      if (Array.isArray(changes.diaryEntries)) {
+        for (const entry of changes.diaryEntries) {
+          await this.upsertDiaryEntry(entry);
+        }
+        const serverDiaryIds = new Set(
+          changes.diaryEntries.map((d) => toStr(d.id || d.logId)).filter(Boolean)
+        );
+        const outboxRows = await db.getAllAsync<{ payload: string }>(
+          `SELECT payload FROM outbox WHERE action IN ('CREATE_DIARY_ENTRY', 'UPDATE_DIARY_ENTRY', 'DELETE_DIARY_ENTRY')`
+        );
+        const pendingDiaryIds = new Set<string>();
+        for (const row of outboxRows) {
+          try {
+            const p = JSON.parse(row.payload) as Record<string, unknown>;
+            const pid = toStr(p.id || p.diaryId || p.entryId);
+            if (pid) pendingDiaryIds.add(pid);
+          } catch {
+            // ignore
+          }
+        }
+        const localDiaryRows = await db.getAllAsync<{ id: string }>(
+          'SELECT id FROM diary_entries WHERE deletedAt IS NULL'
+        );
+        for (const localRow of localDiaryRows) {
+          if (!serverDiaryIds.has(localRow.id) && !pendingDiaryIds.has(localRow.id)) {
+            await db.runAsync('DELETE FROM diary_entries WHERE id = ?', [localRow.id]);
+          }
+        }
+      }
+
+      if (Array.isArray(changes.notifications)) {
+        for (const notif of changes.notifications) {
+          await this.upsertNotification(notif);
+        }
+        const serverNotifIds = new Set(
+          changes.notifications.map((n) => toStr(n.id)).filter(Boolean)
+        );
+        const outboxRows = await db.getAllAsync<{ payload: string }>(
+          `SELECT payload FROM outbox WHERE action IN ('MARK_NOTIFICATION_READ', 'MARK_ALL_NOTIFICATIONS_READ', 'DELETE_NOTIFICATION')`
+        );
+        const pendingNotifIds = new Set<string>();
+        for (const row of outboxRows) {
+          try {
+            const p = JSON.parse(row.payload) as Record<string, unknown>;
+            const pid = toStr(p.id || p.notificationId);
+            if (pid) pendingNotifIds.add(pid);
+          } catch {
+            // ignore
+          }
+        }
+        const localNotifRows = await db.getAllAsync<{ id: string }>(
+          'SELECT id FROM notifications'
+        );
+        for (const localRow of localNotifRows) {
+          if (!serverNotifIds.has(localRow.id) && !pendingNotifIds.has(localRow.id)) {
+            await db.runAsync('DELETE FROM notifications WHERE id = ?', [localRow.id]);
+          }
+        }
+      }
+
       if (serverTime) {
         await syncMetadataRepo.setLastSyncTime(serverTime);
       }
