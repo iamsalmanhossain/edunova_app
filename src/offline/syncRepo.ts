@@ -602,6 +602,64 @@ export const syncApplyRepo = {
     );
   },
 
+  async upsertDepartment(rec: Record<string, unknown>): Promise<void> {
+    const db = await getOfflineDb();
+    const id = toStr(rec.id);
+    if (!id) return;
+    const deletedAt = toIsoOrNull(rec.deletedAt);
+    if (deletedAt) {
+      await db.runAsync('DELETE FROM departments WHERE id = ?', [id]);
+      return;
+    }
+    await db.runAsync(
+      `INSERT INTO departments (id, name, code, instituteId, updatedAt, deletedAt, rawJson)
+       VALUES (?, ?, ?, ?, ?, NULL, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         code = excluded.code,
+         instituteId = excluded.instituteId,
+         updatedAt = excluded.updatedAt,
+         deletedAt = NULL,
+         rawJson = excluded.rawJson`,
+      [
+        id,
+        toStr(rec.name),
+        toIsoOrNull(rec.code),
+        toIsoOrNull(rec.instituteId),
+        toIsoOrNull(rec.updatedAt),
+        JSON.stringify(rec),
+      ]
+    );
+  },
+
+  async upsertInstitute(rec: Record<string, unknown>): Promise<void> {
+    const db = await getOfflineDb();
+    const id = toStr(rec.id);
+    if (!id) return;
+    const deletedAt = toIsoOrNull(rec.deletedAt);
+    if (deletedAt) {
+      await db.runAsync('DELETE FROM institutes WHERE id = ?', [id]);
+      return;
+    }
+    await db.runAsync(
+      `INSERT INTO institutes (id, name, code, updatedAt, deletedAt, rawJson)
+       VALUES (?, ?, ?, ?, NULL, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         code = excluded.code,
+         updatedAt = excluded.updatedAt,
+         deletedAt = NULL,
+         rawJson = excluded.rawJson`,
+      [
+        id,
+        toStr(rec.name),
+        toIsoOrNull(rec.code),
+        toIsoOrNull(rec.updatedAt),
+        JSON.stringify(rec),
+      ]
+    );
+  },
+
   async applyPullChanges(changes: SyncChangesPayload, serverTime: string): Promise<void> {
     const db = await getOfflineDb();
     await db.withTransactionAsync(async () => {
