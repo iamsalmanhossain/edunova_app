@@ -444,6 +444,62 @@ export const syncApplyRepo = {
     );
   },
 
+  async upsertDiaryEntry(rec: Record<string, unknown>): Promise<void> {
+    const db = await getOfflineDb();
+    const id = toStr(rec.id || rec.logId);
+    if (!id) return;
+    const deletedAt = toIsoOrNull(rec.deletedAt);
+    if (deletedAt) {
+      await db.runAsync('DELETE FROM diary_entries WHERE id = ?', [id]);
+      return;
+    }
+    const subjectObj = rec.subject as Record<string, unknown> | undefined;
+    const subjectId = toStr(rec.subjectId || subjectObj?.id);
+    const subjectName = toStr(rec.subjectName || subjectObj?.name);
+    const subjectCode = toStr(rec.subjectCode || subjectObj?.code);
+    const date = toStr(rec.date || rec.entryDate);
+    const topicsTaught = toStr(rec.topicsTaught || rec.topicsCovered);
+    const hasExam = rec.hasExam === true || rec.hasExam === 1 || rec.hasExamAnnouncement === true ? 1 : 0;
+
+    await db.runAsync(
+      `INSERT INTO diary_entries (
+         id, subjectId, subjectName, subjectCode, semester, shift, departmentId, teacherId,
+         date, topicsTaught, hasExam, examDate, updatedAt, deletedAt, rawJson
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         subjectId = excluded.subjectId,
+         subjectName = excluded.subjectName,
+         subjectCode = excluded.subjectCode,
+         semester = excluded.semester,
+         shift = excluded.shift,
+         departmentId = excluded.departmentId,
+         teacherId = excluded.teacherId,
+         date = excluded.date,
+         topicsTaught = excluded.topicsTaught,
+         hasExam = excluded.hasExam,
+         examDate = excluded.examDate,
+         updatedAt = excluded.updatedAt,
+         deletedAt = NULL,
+         rawJson = excluded.rawJson`,
+      [
+        id,
+        subjectId || null,
+        subjectName || null,
+        subjectCode || null,
+        toNum(rec.semester, 1),
+        toStr(rec.shift, 'FIRST_SHIFT'),
+        toIsoOrNull(rec.departmentId),
+        toIsoOrNull(rec.teacherId),
+        date || null,
+        topicsTaught || null,
+        hasExam,
+        toIsoOrNull(rec.examDate),
+        toIsoOrNull(rec.updatedAt),
+        JSON.stringify(rec),
+      ]
+    );
+  },
+
   async applyPullChanges(changes: SyncChangesPayload, serverTime: string): Promise<void> {
     const db = await getOfflineDb();
     await db.withTransactionAsync(async () => {
