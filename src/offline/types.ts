@@ -1,8 +1,10 @@
 export type SyncMutationAction =
   | 'MARK_ATTENDANCE'
+  | 'PRE_ENROLL_STUDENTS'
   | 'CREATE_EXAM'
   | 'SAVE_MARKS'
   | 'PUBLISH_RESULT'
+  | 'DELETE_EXAM'
   | 'UPDATE_STUDENT_PROFILE';
 
 export type OutboxStatus = 'PENDING' | 'FAILED';
