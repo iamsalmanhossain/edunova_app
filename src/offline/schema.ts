@@ -178,6 +178,32 @@ export const SCHEMA_STATEMENTS: string[] = [
     UNIQUE(studentId, semester)
   );`,
   `CREATE INDEX IF NOT EXISTS idx_student_results_student ON student_results (studentId, semester);`,
+
+  `CREATE TABLE IF NOT EXISTS user_profile (
+    id TEXT PRIMARY KEY NOT NULL,
+    role TEXT,
+    updatedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+
+  `CREATE TABLE IF NOT EXISTS departments (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT,
+    code TEXT,
+    instituteId TEXT,
+    updatedAt TEXT,
+    deletedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+
+  `CREATE TABLE IF NOT EXISTS institutes (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT,
+    code TEXT,
+    updatedAt TEXT,
+    deletedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
 ];
 
 export const ALL_DATA_TABLES = [
