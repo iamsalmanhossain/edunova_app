@@ -153,6 +153,31 @@ export const SCHEMA_STATEMENTS: string[] = [
     rawJson TEXT NOT NULL
   );`,
   `CREATE INDEX IF NOT EXISTS idx_notifications_read ON notifications (isRead, createdAt);`,
+
+  `CREATE TABLE IF NOT EXISTS probidhans (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT,
+    version INTEGER,
+    isActive INTEGER DEFAULT 1,
+    semesterWeightsJson TEXT,
+    updatedAt TEXT,
+    deletedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+
+  `CREATE TABLE IF NOT EXISTS student_results (
+    id TEXT PRIMARY KEY NOT NULL,
+    studentId TEXT,
+    departmentId TEXT,
+    probidhanId TEXT,
+    semester INTEGER,
+    gpa REAL,
+    isReferred INTEGER DEFAULT 0,
+    updatedAt TEXT,
+    rawJson TEXT NOT NULL,
+    UNIQUE(studentId, semester)
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_student_results_student ON student_results (studentId, semester);`,
 ];
 
 export const ALL_DATA_TABLES = [
