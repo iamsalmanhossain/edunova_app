@@ -429,6 +429,21 @@ export const syncApplyRepo = {
     );
   },
 
+  async upsertUserProfile(rec: Record<string, unknown>): Promise<void> {
+    const db = await getOfflineDb();
+    const id = toStr(rec.id);
+    if (!id) return;
+    await db.runAsync(
+      `INSERT INTO user_profile (id, role, updatedAt, rawJson)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         role = excluded.role,
+         updatedAt = excluded.updatedAt,
+         rawJson = excluded.rawJson`,
+      [id, toStr(rec.role), toIsoOrNull(rec.updatedAt), JSON.stringify(rec)]
+    );
+  },
+
   async applyPullChanges(changes: SyncChangesPayload, serverTime: string): Promise<void> {
     const db = await getOfflineDb();
     await db.withTransactionAsync(async () => {
