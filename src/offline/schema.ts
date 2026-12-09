@@ -140,6 +140,19 @@ export const SCHEMA_STATEMENTS: string[] = [
   );`,
   `CREATE INDEX IF NOT EXISTS idx_diary_sem_date ON diary_entries (semester, date, deletedAt);`,
   `CREATE INDEX IF NOT EXISTS idx_diary_exam ON diary_entries (hasExam, examDate, deletedAt);`,
+
+  `CREATE TABLE IF NOT EXISTS notifications (
+    id TEXT PRIMARY KEY NOT NULL,
+    recipientUserId TEXT,
+    type TEXT,
+    title TEXT,
+    message TEXT,
+    isRead INTEGER DEFAULT 0,
+    readAt TEXT,
+    createdAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_notifications_read ON notifications (isRead, createdAt);`,
 ];
 
 export const ALL_DATA_TABLES = [
