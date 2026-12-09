@@ -3,10 +3,16 @@ import { getOfflineDb } from './db';
 import { outboxRepo, syncApplyRepo } from './syncRepo';
 import {
   AttendanceSessionHistoryItem,
+  ClassDiaryEntry,
   CreateAttendanceSessionPayload,
+  CreateDiaryPayload,
+  PreEnrollStudentsPayload,
   SubmitResultPayload,
+  UpdateDiaryPayload,
   UpdateSingleMarkPayload,
+  UpdateStudentProbidhanPayload,
   UpdateUserProfilePayload,
+  UpsertStudentSemesterGpaPayload,
 } from '../types';
 
 function computeGrade(percentage: number, isPassed: boolean): { grade: string; gradePoint: number } {
@@ -362,4 +368,78 @@ export const optimisticWrites = {
 
     return { clientMutationId: mutationId };
   },
+  /**
+   * 6. PRE_ENROLL_STUDENTS
+   */
+  async preEnrollStudents(
+    payload: PreEnrollStudentsPayload & { shift?: string; departmentId?: string; instituteId?: string }
+  ): Promise<{ enrolledCount: number; skippedCount: number; clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+    const shift = payload.shift || 'FIRST_SHIFT';
+
+    const existingRows = await db.getAllAsync<{ rollNo: string }>(
+      'SELECT rollNo FROM students WHERE semester = ? AND deletedAt IS NULL',
+      [payload.semester]
+    );
+    const existingRolls = new Set(existingRows.map((r) => r.rollNo.trim().toLowerCase()));
+
+    const newStudentsPayload: Array<Record<string, unknown>> = [];
+    let skippedCount = 0;
+
+    let mutationId = '';
+    await db.withTransactionAsync(async () => {
+      for (const st of payload.students) {
+        if (existingRolls.has(st.rollNo.trim().toLowerCase())) {
+          skippedCount += 1;
+          continue;
+        }
+        const id = Crypto.randomUUID();
+        const userId = Crypto.randomUUID();
+        const stuRec: Record<string, unknown> = {
+          id,
+          userId,
+          rollNo: st.rollNo.trim(),
+          registrationNo: st.registrationNo ?? null,
+          name: st.name.trim(),
+          phone: st.phone ?? null,
+          semester: payload.semester,
+          shift,
+          session: payload.session ?? null,
+          departmentId: payload.departmentId ?? null,
+          instituteId: payload.instituteId ?? null,
+          status: 'ACTIVE',
+          updatedAt: nowIso,
+          user: {
+            id: userId,
+            name: st.name.trim(),
+            email: '',
+            phone: st.phone ?? null,
+            status: 'ACTIVE',
+          },
+        };
+        await syncApplyRepo.upsertStudent(stuRec);
+        newStudentsPayload.push({
+          ...st,
+          id,
+          userId,
+        });
+      }
+
+      const queued = await outboxRepo.enqueue('PRE_ENROLL_STUDENTS', {
+        semester: payload.semester,
+        session: payload.session,
+        shift,
+        students: newStudentsPayload.length > 0 ? newStudentsPayload : payload.students,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return {
+      enrolledCount: newStudentsPayload.length,
+      skippedCount,
+      clientMutationId: mutationId,
+    };
+  },
+
 };
