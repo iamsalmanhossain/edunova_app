@@ -532,6 +532,76 @@ export const syncApplyRepo = {
     );
   },
 
+  async upsertProbidhan(rec: Record<string, unknown>): Promise<void> {
+    const db = await getOfflineDb();
+    const id = toStr(rec.id);
+    if (!id) return;
+    const deletedAt = toIsoOrNull(rec.deletedAt);
+    if (deletedAt) {
+      await db.runAsync('DELETE FROM probidhans WHERE id = ?', [id]);
+      return;
+    }
+    const weightsJson =
+      typeof rec.semesterWeights === 'string'
+        ? rec.semesterWeights
+        : JSON.stringify(rec.semesterWeights || {});
+    await db.runAsync(
+      `INSERT INTO probidhans (
+         id, name, version, isActive, semesterWeightsJson, updatedAt, deletedAt, rawJson
+       ) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         version = excluded.version,
+         isActive = excluded.isActive,
+         semesterWeightsJson = excluded.semesterWeightsJson,
+         updatedAt = excluded.updatedAt,
+         deletedAt = NULL,
+         rawJson = excluded.rawJson`,
+      [
+        id,
+        toStr(rec.name),
+        toNum(rec.version, 1),
+        rec.isActive === false || rec.isActive === 0 ? 0 : 1,
+        weightsJson,
+        toIsoOrNull(rec.updatedAt),
+        JSON.stringify(rec),
+      ]
+    );
+  },
+
+  async upsertStudentResult(rec: Record<string, unknown>): Promise<void> {
+    const db = await getOfflineDb();
+    const id = toStr(rec.id);
+    const studentId = toStr(rec.studentId);
+    const semester = toNum(rec.semester, 0);
+    if (!id || !studentId || !semester) return;
+    const isReferred = rec.isReferred === true || rec.isReferred === 1 ? 1 : 0;
+    await db.runAsync(
+      `INSERT INTO student_results (
+         id, studentId, departmentId, probidhanId, semester, gpa, isReferred, updatedAt, rawJson
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(studentId, semester) DO UPDATE SET
+         id = excluded.id,
+         departmentId = excluded.departmentId,
+         probidhanId = excluded.probidhanId,
+         gpa = excluded.gpa,
+         isReferred = excluded.isReferred,
+         updatedAt = excluded.updatedAt,
+         rawJson = excluded.rawJson`,
+      [
+        id,
+        studentId,
+        toIsoOrNull(rec.departmentId),
+        toIsoOrNull(rec.probidhanId),
+        semester,
+        toNum(rec.gpa, 0),
+        isReferred,
+        toIsoOrNull(rec.updatedAt),
+        JSON.stringify(rec),
+      ]
+    );
+  },
+
   async applyPullChanges(changes: SyncChangesPayload, serverTime: string): Promise<void> {
     const db = await getOfflineDb();
     await db.withTransactionAsync(async () => {
