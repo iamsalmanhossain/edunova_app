@@ -213,6 +213,13 @@ export const ALL_DATA_TABLES = [
   'attendance_records',
   'exams',
   'student_marks',
+  'diary_entries',
+  'notifications',
+  'probidhans',
+  'student_results',
+  'user_profile',
+  'departments',
+  'institutes',
   'sync_metadata',
   'outbox',
 ] as const;
