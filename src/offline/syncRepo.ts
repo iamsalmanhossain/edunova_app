@@ -500,6 +500,38 @@ export const syncApplyRepo = {
     );
   },
 
+  async upsertNotification(rec: Record<string, unknown>): Promise<void> {
+    const db = await getOfflineDb();
+    const id = toStr(rec.id);
+    if (!id) return;
+    const isRead = rec.isRead === true || rec.isRead === 1 ? 1 : 0;
+    await db.runAsync(
+      `INSERT INTO notifications (
+         id, recipientUserId, type, title, message, isRead, readAt, createdAt, rawJson
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         recipientUserId = excluded.recipientUserId,
+         type = excluded.type,
+         title = excluded.title,
+         message = excluded.message,
+         isRead = excluded.isRead,
+         readAt = excluded.readAt,
+         createdAt = excluded.createdAt,
+         rawJson = excluded.rawJson`,
+      [
+        id,
+        toIsoOrNull(rec.recipientUserId),
+        toStr(rec.type, 'SYSTEM_NOTICE'),
+        toStr(rec.title),
+        toStr(rec.message),
+        isRead,
+        toIsoOrNull(rec.readAt),
+        toIsoOrNull(rec.createdAt) || new Date().toISOString(),
+        JSON.stringify(rec),
+      ]
+    );
+  },
+
   async applyPullChanges(changes: SyncChangesPayload, serverTime: string): Promise<void> {
     const db = await getOfflineDb();
     await db.withTransactionAsync(async () => {
