@@ -5,6 +5,9 @@ export type SyncMutationAction =
   | 'SAVE_MARKS'
   | 'PUBLISH_RESULT'
   | 'DELETE_EXAM'
+  | 'CREATE_DIARY_ENTRY'
+  | 'UPDATE_DIARY_ENTRY'
+  | 'DELETE_DIARY_ENTRY'
   | 'UPDATE_STUDENT_PROFILE';
 
 export type OutboxStatus = 'PENDING' | 'FAILED';
