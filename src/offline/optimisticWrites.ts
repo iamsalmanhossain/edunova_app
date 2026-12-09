@@ -442,4 +442,30 @@ export const optimisticWrites = {
     };
   },
 
+  /**
+   * 7. DELETE_EXAM
+   */
+  async deleteExam(examId: string): Promise<{ clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+    let mutationId = '';
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('UPDATE exams SET deletedAt = ?, updatedAt = ? WHERE id = ?', [
+        nowIso,
+        nowIso,
+        examId,
+      ]);
+      await db.runAsync('UPDATE student_marks SET deletedAt = ?, updatedAt = ? WHERE examId = ?', [
+        nowIso,
+        nowIso,
+        examId,
+      ]);
+      const queued = await outboxRepo.enqueue('DELETE_EXAM', { examId });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { clientMutationId: mutationId };
+  },
+
 };
