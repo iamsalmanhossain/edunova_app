@@ -608,4 +608,112 @@ export const optimisticWrites = {
     return { clientMutationId: mutationId };
   },
 
+  /**
+   * 11. SELECT_STUDENT_PROBIDHAN
+   */
+  async selectStudentProbidhan(
+    studentId: string,
+    payload: UpdateStudentProbidhanPayload
+  ): Promise<{ clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+    let mutationId = '';
+
+    await db.withTransactionAsync(async () => {
+      const profileRow = await db.getFirstAsync<{ id: string; rawJson: string }>(
+        'SELECT id, rawJson FROM user_profile ORDER BY updatedAt DESC LIMIT 1'
+      );
+      if (profileRow) {
+        let parsed: Record<string, unknown> = {};
+        try {
+          parsed = JSON.parse(profileRow.rawJson) as Record<string, unknown>;
+        } catch {
+          parsed = { id: profileRow.id };
+        }
+        const sp = (parsed.studentProfile as Record<string, unknown>) || {};
+        parsed.studentProfile = {
+          ...sp,
+          probidhanId: payload.probidhanId,
+          ...(payload.simulated8thGpa !== undefined ? { simulated8thGpa: payload.simulated8thGpa } : {}),
+        };
+        parsed.updatedAt = nowIso;
+        await syncApplyRepo.upsertUserProfile(parsed);
+      }
+      await db.runAsync(
+        'UPDATE student_results SET probidhanId = ?, updatedAt = ? WHERE studentId = ?',
+        [payload.probidhanId, nowIso, studentId]
+      );
+      const queued = await outboxRepo.enqueue('SELECT_STUDENT_PROBIDHAN', {
+        studentId,
+        ...payload,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { clientMutationId: mutationId };
+  },
+
+  /**
+   * 12. UPSERT_STUDENT_RESULT
+   */
+  async upsertStudentResult(
+    studentId: string,
+    payload: UpsertStudentSemesterGpaPayload
+  ): Promise<{ id: string; clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+    const existing = await db.getFirstAsync<{ id: string }>(
+      'SELECT id FROM student_results WHERE studentId = ? AND semester = ?',
+      [studentId, payload.semester]
+    );
+    const id = existing?.id || Crypto.randomUUID();
+    let mutationId = '';
+
+    await db.withTransactionAsync(async () => {
+      await syncApplyRepo.upsertStudentResult({
+        id,
+        studentId,
+        departmentId: payload.departmentId,
+        probidhanId: payload.probidhanId || '',
+        semester: payload.semester,
+        gpa: payload.gpa,
+        isReferred: payload.isReferred,
+        updatedAt: nowIso,
+      });
+      const queued = await outboxRepo.enqueue('UPSERT_STUDENT_RESULT', {
+        id,
+        studentId,
+        ...payload,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { id, clientMutationId: mutationId };
+  },
+
+  /**
+   * 13. DELETE_STUDENT_RESULT
+   */
+  async deleteStudentResult(
+    studentId: string,
+    semester: number
+  ): Promise<{ clientMutationId: string }> {
+    const db = await getOfflineDb();
+    let mutationId = '';
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM student_results WHERE studentId = ? AND semester = ?', [
+        studentId,
+        semester,
+      ]);
+      const queued = await outboxRepo.enqueue('DELETE_STUDENT_RESULT', {
+        studentId,
+        semester,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { clientMutationId: mutationId };
+  },
+
 };
