@@ -120,6 +120,26 @@ export const SCHEMA_STATEMENTS: string[] = [
     createdAt INTEGER NOT NULL
   );`,
   `CREATE INDEX IF NOT EXISTS idx_outbox_status_created ON outbox (status, createdAt);`,
+
+  `CREATE TABLE IF NOT EXISTS diary_entries (
+    id TEXT PRIMARY KEY NOT NULL,
+    subjectId TEXT,
+    subjectName TEXT,
+    subjectCode TEXT,
+    semester INTEGER,
+    shift TEXT,
+    departmentId TEXT,
+    teacherId TEXT,
+    date TEXT,
+    topicsTaught TEXT,
+    hasExam INTEGER DEFAULT 0,
+    examDate TEXT,
+    updatedAt TEXT,
+    deletedAt TEXT,
+    rawJson TEXT NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_diary_sem_date ON diary_entries (semester, date, deletedAt);`,
+  `CREATE INDEX IF NOT EXISTS idx_diary_exam ON diary_entries (hasExam, examDate, deletedAt);`,
 ];
 
 export const ALL_DATA_TABLES = [
