@@ -663,6 +663,9 @@ export const syncApplyRepo = {
   async applyPullChanges(changes: SyncChangesPayload, serverTime: string): Promise<void> {
     const db = await getOfflineDb();
     await db.withTransactionAsync(async () => {
+      if (changes.profile) {
+        await this.upsertUserProfile(changes.profile);
+      }
       for (const s of changes.subjects || []) {
         await this.upsertSubject(s);
       }
@@ -680,6 +683,18 @@ export const syncApplyRepo = {
       }
       for (const mk of changes.studentMarks || []) {
         await this.upsertStudentMark(mk);
+      }
+      for (const d of changes.probidhans || []) {
+        await this.upsertProbidhan(d);
+      }
+      for (const sr of changes.studentResults || []) {
+        await this.upsertStudentResult(sr);
+      }
+      for (const dept of changes.departments || []) {
+        await this.upsertDepartment(dept);
+      }
+      for (const inst of changes.institutes || []) {
+        await this.upsertInstitute(inst);
       }
       if (serverTime) {
         await syncMetadataRepo.setLastSyncTime(serverTime);
