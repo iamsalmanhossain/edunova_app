@@ -1148,6 +1148,7 @@ export const localReadRepo = {
       publishedAt: row.publishedAt,
     };
   },
+
   async getUserProfile(): Promise<UserProfile | null> {
     const db = await getOfflineDb();
     const row = await db.getFirstAsync<{ rawJson: string }>(
@@ -1788,4 +1789,107 @@ export const localReadRepo = {
     };
   },
 
+  async getMasterSubjectOverview(
+    subjectId: string,
+    semester?: number
+  ): Promise<SubjectMasterOverviewData> {
+    const db = await getOfflineDb();
+    const reg = await this.getAttendanceRegister(subjectId, semester);
+    const examRows = await db.getAllAsync<{ id: string; name: string; examType: string; totalMarks: number }>(
+      `SELECT id, name, examType, totalMarks FROM exams WHERE subjectId = ? AND semester = ? AND deletedAt IS NULL`,
+      [subjectId, reg.semester]
+    );
+
+    const exams = examRows.map((e) => ({
+      examId: e.id,
+      examName: e.name,
+      examType: e.examType,
+      totalMarks: e.totalMarks,
+    }));
+
+    const examIds = exams.map((e) => e.examId);
+    const marksByStudent = new Map<string, Map<string, { obtainedMarks: number; percentage: number; grade: string }>>();
+    if (examIds.length > 0) {
+      const placeholders = examIds.map(() => '?').join(', ');
+      const markRows = await db.getAllAsync<{
+        examId: string;
+        studentId: string;
+        obtainedMarks: number;
+        percentage: number | null;
+        grade: string | null;
+      }>(
+        `SELECT examId, studentId, obtainedMarks, percentage, grade FROM student_marks
+         WHERE examId IN (${placeholders}) AND deletedAt IS NULL`,
+        examIds
+      );
+      for (const m of markRows) {
+        if (!marksByStudent.has(m.studentId)) marksByStudent.set(m.studentId, new Map());
+        marksByStudent.get(m.studentId)!.set(m.examId, {
+          obtainedMarks: m.obtainedMarks,
+          percentage: m.percentage ?? 0,
+          grade: m.grade || 'N/A',
+        });
+      }
+    }
+
+    const totalMaxMarks = exams.reduce((s, e) => s + e.totalMarks, 0);
+    let marksPctSum = 0;
+
+    const students = reg.students.map((st, idx) => {
+      const stuMarksMap = marksByStudent.get(st.studentId) || new Map();
+      const examMarks: Record<string, { obtainedMarks: number; percentage: number; grade: string }> = {};
+      let totalObtained = 0;
+      for (const ex of exams) {
+        const mk = stuMarksMap.get(ex.examId);
+        if (mk) {
+          examMarks[ex.examId] = mk;
+          totalObtained += mk.obtainedMarks;
+        }
+      }
+      const overallPct = totalMaxMarks > 0 ? Math.round((totalObtained / totalMaxMarks) * 100) : 0;
+      marksPctSum += overallPct;
+      return {
+        sl: idx + 1,
+        studentId: st.studentId,
+        rollNo: st.rollNo,
+        studentName: st.name,
+        theoryClassesHeld: reg.totalHeld || 0,
+        theoryPresent: st.totalPresent,
+        theoryAbsent: st.totalAbsent,
+        theoryAttdPct: st.percentage,
+        practicalClassesHeld: 0,
+        practicalPresent: 0,
+        practicalAbsent: 0,
+        practicalAttdPct: 0,
+        totalClassesHeld: reg.totalHeld || 0,
+        totalPresent: st.totalPresent,
+        totalAbsent: st.totalAbsent,
+        attendancePercentage: st.percentage,
+        examMarks,
+        totalMarksObtained: totalObtained,
+        totalMaxMarks,
+        overallPercentage: overallPct,
+        overallGrade: overallPct >= 80 ? 'A+' : overallPct >= 70 ? 'A' : overallPct >= 60 ? 'B' : overallPct >= 50 ? 'C' : overallPct >= 40 ? 'D' : 'F',
+        overallGradePoint: overallPct >= 80 ? 4.0 : overallPct >= 40 ? 2.5 : 0,
+        remarks: '',
+      };
+    });
+
+    return {
+      instituteName: reg.instituteName,
+      departmentName: reg.departmentName,
+      semester: reg.semester,
+      shift: reg.shift,
+      subjectName: reg.subjectName,
+      subjectCode: reg.subjectCode,
+      teacherName: reg.teacherName || 'Teacher',
+      theoryClassesHeld: reg.totalHeld || 0,
+      practicalClassesHeld: 0,
+      totalClassesHeld: reg.totalHeld || 0,
+      classAvgAttendance: reg.summary?.averageAttendanceRate || 0,
+      classAvgMarksPct: students.length > 0 ? Math.round(marksPctSum / students.length) : 0,
+      exams,
+      students,
+    };
+  },
 };
