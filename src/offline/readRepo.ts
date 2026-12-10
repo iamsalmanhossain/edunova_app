@@ -1290,4 +1290,53 @@ export const localReadRepo = {
     return reminders;
   },
 
+  async getNotifications(unreadOnly = false): Promise<{ items: AcademicNotification[]; unreadCount: number }> {
+    const db = await getOfflineDb();
+    const rows = await db.getAllAsync<{
+      id: string;
+      recipientUserId: string | null;
+      type: string | null;
+      title: string | null;
+      message: string | null;
+      isRead: number;
+      readAt: string | null;
+      createdAt: string | null;
+      rawJson: string;
+    }>(
+      `SELECT * FROM notifications ${unreadOnly ? 'WHERE isRead = 0' : ''} ORDER BY createdAt DESC`
+    );
+
+    const unreadRow = await db.getFirstAsync<{ cnt: number }>(
+      'SELECT COUNT(*) AS cnt FROM notifications WHERE isRead = 0'
+    );
+
+    const items: AcademicNotification[] = rows.map((r) => {
+      const parsed = safeJsonParse<Record<string, unknown>>(r.rawJson, {});
+      return {
+        ...(parsed as unknown as AcademicNotification),
+        id: r.id,
+        recipientUserId: r.recipientUserId || '',
+        senderName: (parsed.senderName as string) || 'System',
+        senderRole: (parsed.senderRole as string) || 'SYSTEM',
+        type: (r.type as AcademicNotification['type']) || 'SYSTEM_NOTICE',
+        title: r.title || '',
+        message: r.message || '',
+        route: (parsed.route as string) || '',
+        isRead: r.isRead === 1,
+        readAt: r.readAt,
+        createdAt: r.createdAt || new Date().toISOString(),
+      };
+    });
+
+    return { items, unreadCount: unreadRow?.cnt ?? 0 };
+  },
+
+  async getUnreadNotificationCount(): Promise<number> {
+    const db = await getOfflineDb();
+    const row = await db.getFirstAsync<{ cnt: number }>(
+      'SELECT COUNT(*) AS cnt FROM notifications WHERE isRead = 0'
+    );
+    return row?.cnt ?? 0;
+  },
+
 };
