@@ -66,6 +66,12 @@ export const cgpaService = {
    * Uses AsyncStorage cache and syncs if stale.
    */
   async getProbidhans(forceRefresh = false): Promise<Probidhan[]> {
+    const isOnline = useSyncStore.getState().isOnline;
+    if (!isOnline) {
+      const local = await localReadRepo.getProbidhans();
+      if (local.length > 0) return local;
+    }
+
     const cached = forceRefresh ? null : await readProbidhanCache();
 
     if (cached) {
@@ -82,21 +88,35 @@ export const cgpaService = {
           const sorted = sortProbidhansLatestFirst(syncData.probidhans);
           const nextVersion = syncData.latestVersion ?? getMaxVersion(sorted);
           await writeProbidhanCache(nextVersion, sorted);
+          for (const p of sorted) {
+            await syncApplyRepo.upsertProbidhan(p as unknown as Record<string, unknown>);
+          }
           return sorted;
         }
       } catch {
-        // If offline or sync temporarily fails, return cached probidhans
+        const local = await localReadRepo.getProbidhans();
+        if (local.length > 0) return local;
         return sortProbidhansLatestFirst(cached.probidhans);
       }
     }
 
-    const res = await apiClient.get<ProbidhanListResponse>('/probidhan', { skipAuth: true });
-    const list = res.data?.probidhans ?? [];
-    const sorted = sortProbidhansLatestFirst(list);
-    if (sorted.length > 0) {
-      await writeProbidhanCache(getMaxVersion(sorted), sorted);
+    try {
+      const res = await apiClient.get<ProbidhanListResponse>('/probidhan', { skipAuth: true });
+      const list = res.data?.probidhans ?? [];
+      const sorted = sortProbidhansLatestFirst(list);
+      if (sorted.length > 0) {
+        await writeProbidhanCache(getMaxVersion(sorted), sorted);
+        for (const p of sorted) {
+          await syncApplyRepo.upsertProbidhan(p as unknown as Record<string, unknown>);
+        }
+      }
+      return sorted;
+    } catch (err) {
+      const local = await localReadRepo.getProbidhans();
+      if (local.length > 0) return local;
+      if (cached) return sortProbidhansLatestFirst(cached.probidhans);
+      throw err;
     }
-    return sorted;
   },
 
   /**
