@@ -30,13 +30,21 @@ import {
 
 export const teacherService = {
   /**
-   * GET /api/v1/dashboard/teacher/overview
+   * GET /api/v1/dashboard/teacher/overview (Offline-first with SQLite fallback)
    */
   async getOverview(): Promise<TeacherDashboardOverviewData> {
-    const res = await apiClient.get<TeacherDashboardOverviewData>(
-      '/dashboard/teacher/overview'
-    );
-    return res.data!;
+    const isOnline = useSyncStore.getState().isOnline;
+    if (!isOnline) {
+      return localReadRepo.getTeacherOverview();
+    }
+    try {
+      const res = await apiClient.get<TeacherDashboardOverviewData>(
+        '/dashboard/teacher/overview'
+      );
+      return res.data!;
+    } catch {
+      return localReadRepo.getTeacherOverview();
+    }
   },
 
   /**
