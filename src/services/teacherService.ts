@@ -311,12 +311,21 @@ export const teacherService = {
     skippedCount: number;
     message?: string;
   }> {
-    const res = await apiClient.post<{
-      enrolledCount: number;
-      skippedCount: number;
-      message?: string;
-    }>('/dashboard/teacher/attendance/students/pre-enroll', payload);
-    return res.data!;
+    const profile = await localReadRepo.getUserProfile();
+    const tp = profile?.teacherProfile;
+    const res = await optimisticWrites.preEnrollStudents({
+      ...payload,
+      shift: tp?.shift || undefined,
+      departmentId: tp?.department?.id,
+      instituteId: tp?.institute?.id,
+    });
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return {
+      enrolledCount: res.enrolledCount,
+      skippedCount: res.skippedCount,
+      message: `Enrolled ${res.enrolledCount} student(s) locally`,
+    };
   },
 
   async submitResult(payload: SubmitResultPayload): Promise<unknown> {
