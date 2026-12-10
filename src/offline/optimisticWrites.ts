@@ -368,6 +368,7 @@ export const optimisticWrites = {
 
     return { clientMutationId: mutationId };
   },
+
   /**
    * 6. PRE_ENROLL_STUDENTS
    */
@@ -805,4 +806,77 @@ export const optimisticWrites = {
     return { clientMutationId: mutationId };
   },
 
+  /**
+   * 15. MARK_NOTIFICATION_READ
+   */
+  async markNotificationRead(id: string): Promise<{ clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+    let mutationId = '';
+
+    await db.withTransactionAsync(async () => {
+      const existing = await db.getFirstAsync<{ rawJson: string }>(
+        'SELECT rawJson FROM notifications WHERE id = ?',
+        [id]
+      );
+      if (existing) {
+        let parsed: Record<string, unknown> = {};
+        try {
+          parsed = JSON.parse(existing.rawJson) as Record<string, unknown>;
+        } catch {
+          parsed = { id };
+        }
+        parsed.isRead = true;
+        parsed.readAt = nowIso;
+        await db.runAsync(
+          'UPDATE notifications SET isRead = 1, readAt = ?, rawJson = ? WHERE id = ?',
+          [nowIso, JSON.stringify(parsed), id]
+        );
+      }
+      const queued = await outboxRepo.enqueue('MARK_NOTIFICATION_READ', { id });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { clientMutationId: mutationId };
+  },
+
+  /**
+   * 16. MARK_ALL_NOTIFICATIONS_READ
+   */
+  async markAllNotificationsRead(): Promise<{ updatedCount: number; clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+    let updatedCount = 0;
+    let mutationId = '';
+
+    await db.withTransactionAsync(async () => {
+      const unreadRow = await db.getFirstAsync<{ cnt: number }>(
+        'SELECT COUNT(*) AS cnt FROM notifications WHERE isRead = 0'
+      );
+      updatedCount = unreadRow?.cnt ?? 0;
+      await db.runAsync('UPDATE notifications SET isRead = 1, readAt = ? WHERE isRead = 0', [
+        nowIso,
+      ]);
+      const queued = await outboxRepo.enqueue('MARK_ALL_NOTIFICATIONS_READ', {});
+      mutationId = queued.clientMutationId;
+    });
+
+    return { updatedCount, clientMutationId: mutationId };
+  },
+
+  /**
+   * 17. DELETE_NOTIFICATION
+   */
+  async deleteNotification(id: string): Promise<{ clientMutationId: string }> {
+    const db = await getOfflineDb();
+    let mutationId = '';
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM notifications WHERE id = ?', [id]);
+      const queued = await outboxRepo.enqueue('DELETE_NOTIFICATION', { id });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { clientMutationId: mutationId };
+  },
 };
