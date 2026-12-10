@@ -98,46 +98,51 @@ export const studentService = {
 
     const qs = query.toString();
     const endpoint = `/dashboard/student/attendance/my-history${qs ? `?${qs}` : ''}`;
-    const res = await apiClient.get<unknown>(endpoint);
-    const fullRes = res as unknown as {
-      data?: unknown;
-      meta?: StudentAttendanceHistoryResponse['meta'];
-    };
-
-    const page = params?.page || 1;
-    const limit = params?.limit || 20;
-    const defaultMeta: StudentAttendanceHistoryResponse['meta'] = {
-      total: 0,
-      page,
-      limit,
-      totalPages: 1,
-    };
-
-    if (Array.isArray(fullRes.data)) {
-      return {
-        data: fullRes.data,
-        meta: fullRes.meta || {
-          total: fullRes.data.length,
-          page,
-          limit,
-          totalPages: 1,
-        },
-      };
-    }
-
-    if (fullRes.data && typeof fullRes.data === 'object') {
-      const nested = fullRes.data as {
-        data?: StudentAttendanceHistoryResponse['data'];
+    try {
+      const res = await apiClient.get<unknown>(endpoint);
+      const fullRes = res as unknown as {
+        data?: unknown;
         meta?: StudentAttendanceHistoryResponse['meta'];
       };
-      const items = Array.isArray(nested.data) ? nested.data : [];
-      return {
-        data: items,
-        meta: nested.meta || fullRes.meta || defaultMeta,
-      };
-    }
 
-    return { data: [], meta: defaultMeta };
+      const page = params?.page || 1;
+      const limit = params?.limit || 20;
+      const defaultMeta: StudentAttendanceHistoryResponse['meta'] = {
+        total: 0,
+        page,
+        limit,
+        totalPages: 1,
+      };
+
+      if (Array.isArray(fullRes.data)) {
+        return {
+          data: fullRes.data,
+          meta: fullRes.meta || {
+            total: fullRes.data.length,
+            page,
+            limit,
+            totalPages: 1,
+          },
+        };
+      }
+
+      if (fullRes.data && typeof fullRes.data === 'object') {
+        const nested = fullRes.data as {
+          data?: StudentAttendanceHistoryResponse['data'];
+          meta?: StudentAttendanceHistoryResponse['meta'];
+        };
+        const items = Array.isArray(nested.data) ? nested.data : [];
+        return {
+          data: items,
+          meta: nested.meta || fullRes.meta || defaultMeta,
+        };
+      }
+
+      return { data: [], meta: defaultMeta };
+    } catch (err) {
+      if (studentId) return localReadRepo.getStudentAttendanceHistory(studentId, params);
+      throw err;
+    }
   },
 
   /**
@@ -160,20 +165,25 @@ export const studentService = {
 
     const qs = query.toString();
     const endpoint = `/dashboard/student/results${qs ? `?${qs}` : ''}`;
-    const res = await apiClient.get<
-      StudentResultsResponse | { data?: StudentResultsResponse }
-    >(endpoint);
-    const raw = res.data as unknown;
-    if (
-      raw &&
-      typeof raw === 'object' &&
-      'data' in raw &&
-      (raw as { data?: StudentResultsResponse }).data &&
-      !('results' in raw)
-    ) {
-      return (raw as { data: StudentResultsResponse }).data;
+    try {
+      const res = await apiClient.get<
+        StudentResultsResponse | { data?: StudentResultsResponse }
+      >(endpoint);
+      const raw = res.data as unknown;
+      if (
+        raw &&
+        typeof raw === 'object' &&
+        'data' in raw &&
+        (raw as { data?: StudentResultsResponse }).data &&
+        !('results' in raw)
+      ) {
+        return (raw as { data: StudentResultsResponse }).data;
+      }
+      return raw as StudentResultsResponse;
+    } catch (err) {
+      if (studentId) return localReadRepo.getStudentResults(studentId, params);
+      throw err;
     }
-    return raw as StudentResultsResponse;
   },
 
   /**
