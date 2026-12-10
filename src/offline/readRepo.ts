@@ -1,26 +1,46 @@
 import { getOfflineDb } from './db';
 import {
+  calculateWeightedCgpaFromWeights,
+  sortProbidhansLatestFirst,
+} from '../utils/cgpa';
+import {
+  AcademicNotification,
   AttendanceEligibleStudent,
+  AttendanceRegisterData,
+  AttendanceRegisterSession,
+  AttendanceRegisterStudent,
   AttendanceSessionDetailData,
   AttendanceSessionHistoryItem,
+  CgpaBreakdownItem,
+  ClassDiaryEntry,
+  Department,
   EligibleAttendanceResponse,
+  ExamReminderItem,
+  Institute,
   MarksStudentItem,
   MarksSubjectItem,
+  Probidhan,
   QueryStudentAttendanceParams,
   QueryStudentResultsParams,
   QueryTeacherStudentsParams,
   StudentAttendanceHistoryItem,
   StudentAttendanceHistoryResponse,
   StudentAttendanceStatsData,
+  StudentDashboardOverviewData,
   StudentExamDetailData,
+  StudentPerformanceResponse,
   StudentPublishedResultItem,
   StudentResultsResponse,
+  StudentSemesterResultRecord,
   StudentSubjectAttendanceItem,
+  SubjectMasterOverviewData,
   TeacherAttendanceStatsData,
+  TeacherDashboardOverviewData,
   TeacherResultDetailData,
   TeacherResultListItem,
   TeacherStudentItem,
   TeacherSubject,
+  UserProfile,
 } from '../types';
 
 function safeJsonParse<T>(raw: string, fallback: T): T {
@@ -1128,4 +1148,13 @@ export const localReadRepo = {
       publishedAt: row.publishedAt,
     };
   },
+  async getUserProfile(): Promise<UserProfile | null> {
+    const db = await getOfflineDb();
+    const row = await db.getFirstAsync<{ rawJson: string }>(
+      'SELECT rawJson FROM user_profile ORDER BY updatedAt DESC LIMIT 1'
+    );
+    if (!row) return null;
+    return safeJsonParse<UserProfile | null>(row.rawJson, null);
+  },
+
 };
