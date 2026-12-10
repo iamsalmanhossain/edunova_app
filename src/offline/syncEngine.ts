@@ -8,7 +8,9 @@ import { outboxRepo, syncApplyRepo, syncMetadataRepo } from './syncRepo';
 import { OutboxMutationRecord, SyncPullResponse, SyncPushResponse } from './types';
 
 async function pushProfileFallback(mutation: OutboxMutationRecord): Promise<boolean> {
-  if (mutation.action !== 'UPDATE_STUDENT_PROFILE') return false;
+  if (mutation.action !== 'UPDATE_STUDENT_PROFILE' && mutation.action !== 'UPDATE_USER_PROFILE') {
+    return false;
+  }
   try {
     const { studentId: _sid, userId: _uid, ...restPayload } = mutation.payload;
     await apiClient.patch('/users/profile', restPayload);
@@ -78,6 +80,10 @@ function invalidateSyncedQueries(): void {
     ['student-diary'],
     ['teacher-diary'],
     ['probidhans'],
+    ['notifications'],
+    ['notifications-unread'],
+    ['user-profile'],
+    ['reminders'],
   ];
   for (const queryKey of keysToInvalidate) {
     void registeredQueryClient.invalidateQueries({ queryKey });
