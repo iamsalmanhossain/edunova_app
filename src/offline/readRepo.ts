@@ -1690,4 +1690,102 @@ export const localReadRepo = {
     };
   },
 
+  async getAttendanceRegister(
+    subjectId: string,
+    semester?: number
+  ): Promise<AttendanceRegisterData> {
+    const db = await getOfflineDb();
+    const profile = await this.getUserProfile();
+    const subjRow = await db.getFirstAsync<{ id: string; name: string; code: string; semester: number }>(
+      'SELECT id, name, code, semester FROM subjects WHERE id = ? AND deletedAt IS NULL',
+      [subjectId]
+    );
+    const resolvedSem = semester || subjRow?.semester || 1;
+
+    const sessionRows = await db.getAllAsync<{ id: string; date: string; type: string; shift: string }>(
+      `SELECT id, date, type, shift FROM attendance_sessions
+       WHERE subjectId = ? AND semester = ? AND deletedAt IS NULL
+       ORDER BY date ASC`,
+      [subjectId, resolvedSem]
+    );
+
+    const sessions: AttendanceRegisterSession[] = sessionRows.map((s) => ({
+      id: s.id,
+      dateStr: s.date,
+      type: s.type,
+    }));
+
+    const studentRows = await db.getAllAsync<{ id: string; rollNo: string; name: string }>(
+      `SELECT id, rollNo, name FROM students WHERE semester = ? AND deletedAt IS NULL ORDER BY rollNo ASC`,
+      [resolvedSem]
+    );
+
+    const sessionIds = sessionRows.map((s) => s.id);
+    const recordMap = new Map<string, Map<string, 'PRESENT' | 'ABSENT'>>();
+    if (sessionIds.length > 0) {
+      const placeholders = sessionIds.map(() => '?').join(', ');
+      const recRows = await db.getAllAsync<{ sessionId: string; studentId: string; status: string }>(
+        `SELECT sessionId, studentId, status FROM attendance_records
+         WHERE sessionId IN (${placeholders}) AND deletedAt IS NULL`,
+        sessionIds
+      );
+      for (const r of recRows) {
+        if (!recordMap.has(r.studentId)) recordMap.set(r.studentId, new Map());
+        recordMap.get(r.studentId)!.set(r.sessionId, r.status === 'PRESENT' ? 'PRESENT' : 'ABSENT');
+      }
+    }
+
+    let rateSum = 0;
+    const students: AttendanceRegisterStudent[] = studentRows.map((st) => {
+      const stuMap = recordMap.get(st.id) || new Map<string, 'PRESENT' | 'ABSENT'>();
+      const statuses: Record<string, 'PRESENT' | 'ABSENT'> = {};
+      const attendanceMap: Record<string, 'P' | 'A' | 'L' | '-'> = {};
+      let present = 0;
+      let absent = 0;
+      for (const sess of sessionRows) {
+        const stStatus = stuMap.get(sess.id);
+        if (stStatus) {
+          statuses[sess.id] = stStatus;
+          attendanceMap[sess.id] = stStatus === 'PRESENT' ? 'P' : 'A';
+          if (stStatus === 'PRESENT') present += 1;
+          else absent += 1;
+        } else {
+          attendanceMap[sess.id] = '-';
+        }
+      }
+      const held = present + absent;
+      const pct = held > 0 ? Math.round((present / held) * 100) : 0;
+      rateSum += pct;
+      return {
+        studentId: st.id,
+        rollNo: st.rollNo,
+        name: st.name,
+        statuses,
+        attendanceMap,
+        totalPresent: present,
+        totalAbsent: absent,
+        percentage: pct,
+      };
+    });
+
+    return {
+      instituteName: profile?.teacherProfile?.institute?.name || 'Institute',
+      departmentName: profile?.teacherProfile?.department?.name || 'Department',
+      subjectName: subjRow?.name || 'Subject',
+      subjectCode: subjRow?.code || '',
+      semester: resolvedSem,
+      shift: profile?.teacherProfile?.shift || 'FIRST_SHIFT',
+      teacherName: profile?.name || 'Teacher',
+      totalHeld: sessions.length,
+      sessions,
+      dates: sessions.map((s) => s.dateStr),
+      students,
+      summary: {
+        totalStudents: students.length,
+        totalClassDays: sessions.length,
+        averageAttendanceRate: students.length > 0 ? Math.round(rateSum / students.length) : 0,
+      },
+    };
+  },
+
 };
