@@ -1517,4 +1517,31 @@ export const localReadRepo = {
     };
   },
 
+  async getDepartments(instituteId?: string): Promise<Department[]> {
+    const db = await getOfflineDb();
+    const where = ['deletedAt IS NULL'];
+    const params: string[] = [];
+    if (instituteId) {
+      where.push('instituteId = ?');
+      params.push(instituteId);
+    }
+    const rows = await db.getAllAsync<{ rawJson: string }>(
+      `SELECT rawJson FROM departments WHERE ${where.join(' AND ')} ORDER BY name ASC`,
+      params
+    );
+    return rows
+      .map((r) => safeJsonParse<Department | null>(r.rawJson, null))
+      .filter((d): d is Department => Boolean(d));
+  },
+
+  async getInstitutes(): Promise<Institute[]> {
+    const db = await getOfflineDb();
+    const rows = await db.getAllAsync<{ rawJson: string }>(
+      'SELECT rawJson FROM institutes WHERE deletedAt IS NULL ORDER BY name ASC'
+    );
+    return rows
+      .map((r) => safeJsonParse<Institute | null>(r.rawJson, null))
+      .filter((i): i is Institute => Boolean(i));
+  },
+
 };
