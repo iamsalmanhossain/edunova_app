@@ -1236,4 +1236,58 @@ export const localReadRepo = {
     return { entries, total: entries.length };
   },
 
+  async getUpcomingReminders(): Promise<ExamReminderItem[]> {
+    const db = await getOfflineDb();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const diaryRows = await db.getAllAsync<{
+      id: string;
+      subjectName: string | null;
+      subjectCode: string | null;
+      semester: number | null;
+      examDate: string | null;
+      rawJson: string;
+      subName: string | null;
+      subCode: string | null;
+    }>(
+      `SELECT d.id, d.subjectName, d.subjectCode, d.semester, d.examDate, d.rawJson,
+              sub.name AS subName, sub.code AS subCode
+       FROM diary_entries d
+       LEFT JOIN subjects sub ON sub.id = d.subjectId AND sub.deletedAt IS NULL
+       WHERE d.deletedAt IS NULL AND d.hasExam = 1 AND d.examDate IS NOT NULL`
+    );
+
+    const reminders: ExamReminderItem[] = [];
+    for (const r of diaryRows) {
+      if (!r.examDate) continue;
+      const parsed = safeJsonParse<Record<string, unknown>>(r.rawJson, {});
+      const examDt = new Date(r.examDate);
+      if (Number.isNaN(examDt.getTime())) continue;
+      examDt.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((examDt.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays < -1) continue;
+
+      reminders.push({
+        id: `diary_${r.id}`,
+        source: 'DIARY',
+        subjectName: r.subName || r.subjectName || 'Subject',
+        subjectCode: r.subCode || r.subjectCode || '',
+        semester: r.semester ?? undefined,
+        examTitle: (parsed.examTitle as string) || 'Class Test / Exam',
+        examType: (parsed.examType as string) || 'CLASS_TEST',
+        examDate: r.examDate,
+        syllabus: (parsed.examSyllabus as string) || (parsed.syllabus as string) || undefined,
+        notesUrl: (parsed.classNoteUrl as string) || (parsed.notesUrl as string) || undefined,
+        teacherName: (parsed.teacherName as string) || undefined,
+        daysRemaining: Math.max(0, diffDays),
+        isUrgent: diffDays <= 2,
+        status: diffDays === 0 ? 'TODAY' : diffDays > 0 ? 'UPCOMING' : 'PAST',
+      });
+    }
+
+    reminders.sort((a, b) => a.daysRemaining - b.daysRemaining);
+    return reminders;
+  },
+
 };
