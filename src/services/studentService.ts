@@ -20,15 +20,25 @@ async function getCurrentStudentId(): Promise<string | undefined> {
 
 export const studentService = {
   /**
-   * 1. Student Dashboard Overview
+   * 1. Student Dashboard Overview (Offline-first with SQLite fallback)
    * GET /dashboard/student/overview
    */
   async getOverview(semester?: number): Promise<StudentDashboardOverviewData> {
+    const studentId = await getCurrentStudentId();
+    const isOnline = useSyncStore.getState().isOnline;
+    if (studentId && !isOnline) {
+      return localReadRepo.getStudentOverview(studentId, semester);
+    }
     const qs = semester ? `?semester=${semester}` : '';
-    const res = await apiClient.get<StudentDashboardOverviewData>(
-      `/dashboard/student/overview${qs}`
-    );
-    return res.data!;
+    try {
+      const res = await apiClient.get<StudentDashboardOverviewData>(
+        `/dashboard/student/overview${qs}`
+      );
+      return res.data!;
+    } catch (err) {
+      if (studentId) return localReadRepo.getStudentOverview(studentId, semester);
+      throw err;
+    }
   },
 
   /**
