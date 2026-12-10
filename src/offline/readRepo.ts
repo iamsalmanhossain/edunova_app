@@ -1544,4 +1544,57 @@ export const localReadRepo = {
       .filter((i): i is Institute => Boolean(i));
   },
 
+  async getTeacherOverview(): Promise<TeacherDashboardOverviewData> {
+    const db = await getOfflineDb();
+    const profile = await this.getUserProfile();
+    const tp = profile?.teacherProfile;
+
+    const stuCountRow = await db.getFirstAsync<{ cnt: number }>(
+      'SELECT COUNT(*) AS cnt FROM students WHERE deletedAt IS NULL'
+    );
+    const subjCountRow = await db.getFirstAsync<{ cnt: number }>(
+      'SELECT COUNT(*) AS cnt FROM subjects WHERE deletedAt IS NULL'
+    );
+    const draftExamsRow = await db.getFirstAsync<{ cnt: number }>(
+      "SELECT COUNT(*) AS cnt FROM exams WHERE deletedAt IS NULL AND status = 'DRAFT'"
+    );
+
+    return {
+      profile: {
+        id: tp?.id || profile?.id || '',
+        userId: profile?.id || '',
+        name: profile?.name || 'Teacher',
+        email: profile?.email || '',
+        phone: profile?.phone,
+        avatarUrl: profile?.avatarUrl,
+        designation: tp?.designation,
+        qualification: tp?.qualification,
+        bio: tp?.bio,
+        approvalStatus: (tp?.approvalStatus as 'PENDING' | 'APPROVED' | 'REJECTED') || 'APPROVED',
+        shift: tp?.shift || 'FIRST_SHIFT',
+        institute: tp?.institute || null,
+        department: tp?.department || null,
+      },
+      scope: {
+        instituteId: tp?.institute?.id || '',
+        instituteName: tp?.institute?.name,
+        departmentId: tp?.department?.id || '',
+        departmentName: tp?.department?.name,
+        shift: tp?.shift || 'FIRST_SHIFT',
+      },
+      overview: {
+        totalStudents: stuCountRow?.cnt ?? 0,
+        assignedClasses: subjCountRow?.cnt ?? 0,
+        todaysClasses: [],
+        upcomingClasses: [],
+        pendingAssignmentEvaluations: draftExamsRow?.cnt ?? 0,
+        pendingTasks: {
+          pendingEvaluations: draftExamsRow?.cnt ?? 0,
+          pendingAttendanceCount: 0,
+          hasPendingProfileApproval: tp?.approvalStatus === 'PENDING',
+        },
+      },
+    };
+  },
+
 };
