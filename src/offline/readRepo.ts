@@ -1157,4 +1157,83 @@ export const localReadRepo = {
     return safeJsonParse<UserProfile | null>(row.rawJson, null);
   },
 
+  async getDiaryEntries(filters?: {
+    subjectId?: string;
+    semester?: number;
+    shift?: string;
+  }): Promise<{ entries: ClassDiaryEntry[]; total: number }> {
+    const db = await getOfflineDb();
+    const where: string[] = ['d.deletedAt IS NULL'];
+    const params: (string | number)[] = [];
+
+    if (filters?.subjectId) {
+      where.push('d.subjectId = ?');
+      params.push(filters.subjectId);
+    }
+    if (filters?.semester != null && filters.semester > 0) {
+      where.push('d.semester = ?');
+      params.push(filters.semester);
+    }
+    if (filters?.shift) {
+      const normalized = normalizeShift(filters.shift);
+      if (normalized) {
+        where.push('d.shift = ?');
+        params.push(normalized);
+      }
+    }
+
+    const rows = await db.getAllAsync<{
+      id: string;
+      subjectId: string | null;
+      subjectName: string | null;
+      subjectCode: string | null;
+      semester: number | null;
+      shift: string | null;
+      date: string | null;
+      topicsTaught: string | null;
+      hasExam: number;
+      examDate: string | null;
+      rawJson: string;
+      subName: string | null;
+      subCode: string | null;
+    }>(
+      `SELECT d.*, sub.name AS subName, sub.code AS subCode
+       FROM diary_entries d
+       LEFT JOIN subjects sub ON sub.id = d.subjectId AND sub.deletedAt IS NULL
+       WHERE ${where.join(' AND ')}
+       ORDER BY d.date DESC, d.updatedAt DESC`,
+      params
+    );
+
+    const entries: ClassDiaryEntry[] = rows.map((r) => {
+      const parsed = safeJsonParse<Record<string, unknown>>(r.rawJson, {});
+      const sName = r.subName || r.subjectName || ((parsed.subject as Record<string, unknown> | undefined)?.name as string) || 'Subject';
+      const sCode = r.subCode || r.subjectCode || ((parsed.subject as Record<string, unknown> | undefined)?.code as string) || 'SUB';
+      const subId = r.subjectId || '';
+      const entryDate = r.date || (parsed.entryDate as string) || '';
+      const topics = r.topicsTaught || (parsed.topicsCovered as string) || '';
+      const hasExam = r.hasExam === 1 || Boolean(parsed.hasExam) || Boolean(parsed.hasExamAnnouncement);
+      return {
+        ...(parsed as unknown as ClassDiaryEntry),
+        id: r.id,
+        logId: r.id,
+        subjectId: subId,
+        subjectName: sName,
+        subjectCode: sCode,
+        subject: { id: subId, name: sName, code: sCode },
+        semester: r.semester ?? 1,
+        shift: r.shift || 'FIRST_SHIFT',
+        date: entryDate,
+        entryDate,
+        topicsTaught: topics,
+        topicsCovered: topics,
+        hasExam,
+        hasExamAnnouncement: hasExam,
+        examDate: r.examDate || (parsed.examDate as string | undefined),
+      };
+    });
+
+    return { entries, total: entries.length };
+  },
+
 };
