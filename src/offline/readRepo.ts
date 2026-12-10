@@ -1391,4 +1391,130 @@ export const localReadRepo = {
     }));
   },
 
+  async getStudentPerformance(
+    studentId: string,
+    params?: { simulated8thGpa?: number; probidhanId?: string }
+  ): Promise<StudentPerformanceResponse> {
+    const probidhans = await this.getProbidhans();
+    const results = await this.getStudentCgpaResults(studentId);
+    const profile = await this.getUserProfile();
+    const stuProfile = profile?.studentProfile;
+
+    const selectedProbidhanId =
+      params?.probidhanId ||
+      results[0]?.probidhanId ||
+      probidhans[0]?.id ||
+      '';
+    const probidhan =
+      probidhans.find((p) => p.id === selectedProbidhanId) ||
+      probidhans[0] || {
+        id: selectedProbidhanId,
+        name: 'Probidhan 2022',
+        isActive: true,
+        version: 1,
+        semesterWeights: { '1': 5, '2': 5, '3': 5, '4': 10, '5': 15, '6': 20, '7': 25, '8': 15 },
+        createdAt: '',
+        updatedAt: '',
+      };
+
+    const weights = probidhan.semesterWeights || {};
+    const gpaMap: Record<number, number> = {};
+    const breakdown: CgpaBreakdownItem[] = [];
+    let totalSubmittedWeight = 0;
+
+    for (const r of results) {
+      gpaMap[r.semester] = r.gpa;
+      const w = Number(weights[String(r.semester)] ?? 0);
+      totalSubmittedWeight += w;
+      breakdown.push({
+        semester: r.semester,
+        gpa: r.gpa,
+        weight: w,
+        weightedPoints: Math.round(((r.gpa * w) / 100) * 1000) / 1000,
+        isReferred: r.isReferred,
+        isSimulated: false,
+      });
+    }
+
+    const actualCgpa = calculateWeightedCgpaFromWeights(gpaMap, weights);
+    const has8th = gpaMap[8] != null;
+    const simulated8th = params?.simulated8thGpa;
+    let projectedCgpa = actualCgpa;
+    let projected8thGpaUsed = gpaMap[8] ?? 0;
+    let is8thSemesterSimulated = false;
+    let totalProjectedWeight = totalSubmittedWeight;
+
+    if (!has8th && simulated8th != null) {
+      const projMap = { ...gpaMap, 8: simulated8th };
+      projectedCgpa = calculateWeightedCgpaFromWeights(projMap, weights);
+      projected8thGpaUsed = simulated8th;
+      is8thSemesterSimulated = true;
+      const w8 = Number(weights['8'] ?? 0);
+      totalProjectedWeight += w8;
+      breakdown.push({
+        semester: 8,
+        gpa: simulated8th,
+        weight: w8,
+        weightedPoints: Math.round(((simulated8th * w8) / 100) * 1000) / 1000,
+        isReferred: false,
+        isSimulated: true,
+      });
+    }
+
+    const sortedResults = [...results].sort((a, b) => a.semester - b.semester);
+    let trend = 'stable';
+    let gpaChangeFromPrevious: number | null = null;
+    if (sortedResults.length >= 2) {
+      const last = sortedResults[sortedResults.length - 1].gpa;
+      const prev = sortedResults[sortedResults.length - 2].gpa;
+      gpaChangeFromPrevious = Math.round((last - prev) * 100) / 100;
+      trend = gpaChangeFromPrevious > 0 ? 'improving' : gpaChangeFromPrevious < 0 ? 'declining' : 'stable';
+    }
+
+    const highest = sortedResults.length
+      ? sortedResults.reduce((max, r) => (r.gpa > max.gpa ? r : max), sortedResults[0])
+      : null;
+    const lowest = sortedResults.length
+      ? sortedResults.reduce((min, r) => (r.gpa < min.gpa ? r : min), sortedResults[0])
+      : null;
+    const referredSemesters = sortedResults.filter((r) => r.isReferred).map((r) => r.semester);
+
+    return {
+      message: 'Offline CGPA performance',
+      student: {
+        id: studentId,
+        name: profile?.name || '',
+        rollNo: stuProfile?.rollNo || '',
+        registrationNo: stuProfile?.registrationNo || '',
+        department: stuProfile?.department?.name || '',
+        semester: stuProfile?.semester || 1,
+      },
+      probidhan: {
+        id: probidhan.id,
+        name: probidhan.name,
+        version: probidhan.version,
+      },
+      results: sortedResults,
+      actualCgpa,
+      projectedCgpa,
+      projected8thGpaUsed,
+      is8thSemesterSimulated,
+      totalSubmittedWeight,
+      totalProjectedWeight,
+      breakdown: breakdown.sort((a, b) => a.semester - b.semester),
+      analytics: {
+        totalCompletedSemesters: sortedResults.length,
+        trend,
+        gpaChangeFromPrevious,
+        highestSemester: highest ? { semester: highest.semester, gpa: highest.gpa } : null,
+        lowestSemester: lowest ? { semester: lowest.semester, gpa: lowest.gpa } : null,
+        referredSummary: {
+          hasReferred: referredSemesters.length > 0,
+          totalReferred: referredSemesters.length,
+          referredSemesters,
+        },
+      },
+    };
+  },
+
 };
