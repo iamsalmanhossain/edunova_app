@@ -2,6 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient } from './apiClient';
 import { secureStorage } from './secureStorage';
 import { useAuthStore } from '../store/authStore';
+import { useSyncStore } from '../store/syncStore';
+import { localReadRepo } from '../offline/readRepo';
+import { optimisticWrites } from '../offline/optimisticWrites';
+import { syncApplyRepo } from '../offline/syncRepo';
+import { syncEngine } from '../offline/syncEngine';
 import {
   AuthUser,
   CgpaCalculatePayload,
@@ -152,6 +157,13 @@ export const cgpaService = {
     simulated8thGpa?: number;
     probidhanId?: string;
   }): Promise<StudentPerformanceResponse> {
+    const storedUser = useAuthStore.getState().user || (await secureStorage.getUser<AuthUser>());
+    const studentId = storedUser?.studentProfile?.id || '';
+    const isOnline = useSyncStore.getState().isOnline;
+    if (!isOnline && studentId) {
+      return localReadRepo.getStudentPerformance(studentId, params);
+    }
+
     const query = new URLSearchParams();
     if (params?.simulated8thGpa != null) {
       query.set('simulated8thGpa', params.simulated8thGpa.toFixed(2));
@@ -160,46 +172,96 @@ export const cgpaService = {
       query.set('probidhanId', params.probidhanId);
     }
     const qs = query.toString();
-    const res = await apiClient.get<StudentPerformanceResponse>(
-      `/dashboard/student/results/performance${qs ? `?${qs}` : ''}`
-    );
-    return res.data!;
+    try {
+      const res = await apiClient.get<StudentPerformanceResponse>(
+        `/dashboard/student/results/performance${qs ? `?${qs}` : ''}`
+      );
+      return res.data!;
+    } catch (err) {
+      if (studentId) {
+        return localReadRepo.getStudentPerformance(studentId, params);
+      }
+      throw err;
+    }
   },
 
   /**
-   * 2) PATCH /dashboard/student/results/probidhan
+   * 2) PATCH /dashboard/student/results/probidhan (Offline-first optimistic)
    */
   async updateStudentProbidhan(
     payload: UpdateStudentProbidhanPayload
   ): Promise<UpdateStudentProbidhanResponse> {
-    const res = await apiClient.patch<UpdateStudentProbidhanResponse>(
-      '/dashboard/student/results/probidhan',
-      payload
-    );
-    return res.data!;
+    const storedUser = useAuthStore.getState().user || (await secureStorage.getUser<AuthUser>());
+    const studentId = storedUser?.studentProfile?.id || '';
+    await optimisticWrites.selectStudentProbidhan(studentId, payload);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+
+    const perf = await localReadRepo.getStudentPerformance(studentId, {
+      probidhanId: payload.probidhanId,
+      simulated8thGpa: payload.simulated8thGpa,
+    });
+    return {
+      message: 'Probidhan updated',
+      probidhan: perf.probidhan,
+      actualCgpa: perf.actualCgpa,
+      projectedCgpa: perf.projectedCgpa,
+      projected8thGpaUsed: perf.projected8thGpaUsed,
+      is8thSemesterSimulated: perf.is8thSemesterSimulated,
+      totalSubmittedWeight: perf.totalSubmittedWeight,
+      totalProjectedWeight: perf.totalProjectedWeight,
+      breakdown: perf.breakdown,
+      analytics: perf.analytics,
+    };
   },
 
   /**
-   * 3) POST /dashboard/student/results (Upsert Semester GPA)
+   * 3) POST /dashboard/student/results (Upsert Semester GPA - Offline-first optimistic)
    */
   async upsertStudentSemesterGpa(
     payload: UpsertStudentSemesterGpaPayload
   ): Promise<UpsertStudentSemesterGpaResponse> {
-    const res = await apiClient.post<UpsertStudentSemesterGpaResponse>(
-      '/dashboard/student/results',
-      payload
-    );
-    return res.data!;
+    const storedUser = useAuthStore.getState().user || (await secureStorage.getUser<AuthUser>());
+    const studentId = storedUser?.studentProfile?.id || '';
+    const { id } = await optimisticWrites.upsertStudentResult(studentId, payload);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+
+    const perf = await localReadRepo.getStudentPerformance(studentId, {
+      probidhanId: payload.probidhanId,
+    });
+    return {
+      message: 'Semester GPA saved',
+      result: {
+        id,
+        studentId,
+        departmentId: payload.departmentId,
+        probidhanId: payload.probidhanId || perf.probidhan.id,
+        semester: payload.semester,
+        gpa: payload.gpa,
+        isReferred: payload.isReferred,
+      },
+      probidhan: perf.probidhan,
+      actualCgpa: perf.actualCgpa,
+      projectedCgpa: perf.projectedCgpa,
+      breakdown: perf.breakdown,
+      analytics: perf.analytics,
+    };
   },
 
   /**
-   * 4) DELETE /dashboard/student/results/:semester
+   * 4) DELETE /dashboard/student/results/:semester (Offline-first optimistic)
    */
   async deleteStudentSemesterGpa(semester: number): Promise<DeleteStudentSemesterGpaResponse> {
-    const res = await apiClient.delete<DeleteStudentSemesterGpaResponse>(
-      `/dashboard/student/results/${semester}`
-    );
-    return res.data!;
+    const storedUser = useAuthStore.getState().user || (await secureStorage.getUser<AuthUser>());
+    const studentId = storedUser?.studentProfile?.id || '';
+    await optimisticWrites.deleteStudentResult(studentId, semester);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return {
+      message: 'Semester GPA deleted',
+      semester,
+    };
   },
 
   /**
@@ -241,6 +303,18 @@ export const cgpaService = {
       }
     } catch {
       // Fallback to /departments lookup
+    }
+
+    const localDepts = await localReadRepo.getDepartments();
+    if (localDepts.length > 0) {
+      if (code) {
+        const normalized = code.trim().toLowerCase();
+        const matched = localDepts.find(
+          (d) => d.code?.trim().toLowerCase() === normalized || d.name?.trim().toLowerCase() === normalized
+        );
+        if (matched?.id) return matched.id;
+      }
+      if (localDepts[0].id) return localDepts[0].id;
     }
 
     const deptRes = await apiClient.get<Department[] | { departments?: Department[]; data?: Department[] }>(
