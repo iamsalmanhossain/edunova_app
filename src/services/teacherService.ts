@@ -514,8 +514,10 @@ export const teacherService = {
   },
 
   async deleteResult(id: string): Promise<unknown> {
-    const res = await apiClient.delete<unknown>(`/dashboard/teacher/results/${id}`);
-    return res.data;
+    const res = await optimisticWrites.deleteExam(id);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return res;
   },
 
   async getMarksSubjects(
