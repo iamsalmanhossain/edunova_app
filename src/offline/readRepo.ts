@@ -1339,4 +1339,56 @@ export const localReadRepo = {
     return row?.cnt ?? 0;
   },
 
+  async getProbidhans(): Promise<Probidhan[]> {
+    const db = await getOfflineDb();
+    const rows = await db.getAllAsync<{
+      id: string;
+      name: string | null;
+      version: number | null;
+      isActive: number;
+      semesterWeightsJson: string | null;
+      updatedAt: string | null;
+      rawJson: string;
+    }>('SELECT * FROM probidhans WHERE deletedAt IS NULL');
+
+    const list: Probidhan[] = rows.map((r) => {
+      const parsed = safeJsonParse<Record<string, unknown>>(r.rawJson, {});
+      const weights = safeJsonParse<Record<string, number>>(r.semesterWeightsJson || '{}', {});
+      return {
+        id: r.id,
+        name: r.name || 'Probidhan',
+        isActive: r.isActive === 1,
+        version: r.version ?? 1,
+        semesterWeights: weights,
+        createdAt: (parsed.createdAt as string) || r.updatedAt || '',
+        updatedAt: r.updatedAt || '',
+      };
+    });
+
+    return sortProbidhansLatestFirst(list);
+  },
+
+  async getStudentCgpaResults(studentId: string): Promise<StudentSemesterResultRecord[]> {
+    const db = await getOfflineDb();
+    const rows = await db.getAllAsync<{
+      id: string;
+      studentId: string | null;
+      departmentId: string | null;
+      probidhanId: string | null;
+      semester: number | null;
+      gpa: number | null;
+      isReferred: number;
+    }>('SELECT * FROM student_results WHERE studentId = ? ORDER BY semester ASC', [studentId]);
+
+    return rows.map((r) => ({
+      id: r.id,
+      studentId: r.studentId || studentId,
+      departmentId: r.departmentId || '',
+      probidhanId: r.probidhanId || '',
+      semester: r.semester ?? 1,
+      gpa: r.gpa ?? 0,
+      isReferred: r.isReferred === 1,
+    }));
+  },
+
 };
