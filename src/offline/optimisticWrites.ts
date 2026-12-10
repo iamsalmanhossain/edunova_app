@@ -716,4 +716,93 @@ export const optimisticWrites = {
     return { clientMutationId: mutationId };
   },
 
+  /**
+   * 14. UPDATE_USER_PROFILE (Teacher & Student)
+   */
+  async updateUserProfile(
+    userId: string,
+    payload: UpdateUserProfilePayload,
+    studentId?: string
+  ): Promise<{ clientMutationId: string }> {
+    const db = await getOfflineDb();
+    const nowIso = new Date().toISOString();
+    let mutationId = '';
+
+    await db.withTransactionAsync(async () => {
+      const existingProfile = await db.getFirstAsync<{ id: string; rawJson: string }>(
+        'SELECT id, rawJson FROM user_profile WHERE id = ?',
+        [userId]
+      );
+      if (existingProfile) {
+        let parsed: Record<string, unknown> = {};
+        try {
+          parsed = JSON.parse(existingProfile.rawJson) as Record<string, unknown>;
+        } catch {
+          parsed = { id: userId };
+        }
+        const updatedProfile: Record<string, unknown> = {
+          ...parsed,
+          ...(payload.name !== undefined ? { name: payload.name } : {}),
+          ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
+          ...(payload.avatarUrl !== undefined ? { avatarUrl: payload.avatarUrl } : {}),
+          ...(payload.studentProfile
+            ? {
+                studentProfile: {
+                  ...((parsed.studentProfile as Record<string, unknown>) || {}),
+                  ...payload.studentProfile,
+                },
+              }
+            : {}),
+          ...(payload.teacherProfile
+            ? {
+                teacherProfile: {
+                  ...((parsed.teacherProfile as Record<string, unknown>) || {}),
+                  ...payload.teacherProfile,
+                },
+              }
+            : {}),
+          updatedAt: nowIso,
+        };
+        await syncApplyRepo.upsertUserProfile(updatedProfile);
+      }
+
+      if (studentId) {
+        const existingStu = await db.getFirstAsync<{ id: string; rawJson: string }>(
+          'SELECT id, rawJson FROM students WHERE id = ? AND deletedAt IS NULL',
+          [studentId]
+        );
+        if (existingStu) {
+          let parsedStu: Record<string, unknown> = {};
+          try {
+            parsedStu = JSON.parse(existingStu.rawJson) as Record<string, unknown>;
+          } catch {
+            parsedStu = { id: studentId };
+          }
+          const nextUser = {
+            ...((parsedStu.user as Record<string, unknown>) || {}),
+            ...(payload.name !== undefined ? { name: payload.name } : {}),
+            ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
+            ...(payload.avatarUrl !== undefined ? { avatarUrl: payload.avatarUrl } : {}),
+          };
+          await syncApplyRepo.upsertStudent({
+            ...parsedStu,
+            ...payload,
+            ...(payload.studentProfile || {}),
+            user: nextUser,
+            updatedAt: nowIso,
+          });
+        }
+      }
+
+      const queued = await outboxRepo.enqueue('UPDATE_USER_PROFILE', {
+        userId,
+        studentId,
+        ...payload,
+      });
+      mutationId = queued.clientMutationId;
+    });
+
+    return { clientMutationId: mutationId };
+  },
+
 };
