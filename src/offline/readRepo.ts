@@ -1597,4 +1597,97 @@ export const localReadRepo = {
     };
   },
 
+  async getStudentOverview(
+    studentId: string,
+    semester?: number
+  ): Promise<StudentDashboardOverviewData> {
+    const db = await getOfflineDb();
+    const profile = await this.getUserProfile();
+    const sp = profile?.studentProfile;
+    const stuRow = await db.getFirstAsync<{
+      id: string;
+      name: string;
+      rollNo: string;
+      registrationNo: string | null;
+      semester: number;
+      shift: string;
+      session: string | null;
+      email: string | null;
+      phone: string | null;
+      avatarUrl: string | null;
+    }>('SELECT * FROM students WHERE id = ? AND deletedAt IS NULL', [studentId]);
+
+    const currentSemester = semester || stuRow?.semester || sp?.semester || 1;
+    const attStats = await this.getStudentAttendanceStats(studentId);
+    const attHist = await this.getStudentAttendanceHistory(studentId, { limit: 5, page: 1 });
+    const resData = await this.getStudentResults(studentId, { semester: currentSemester });
+    const subjects = await this.getSubjects(sp?.department?.id, currentSemester);
+
+    return {
+      student: {
+        id: studentId,
+        userId: profile?.id,
+        name: stuRow?.name || profile?.name || 'Student',
+        email: stuRow?.email || profile?.email,
+        phone: stuRow?.phone || profile?.phone || undefined,
+        avatarUrl: stuRow?.avatarUrl || profile?.avatarUrl,
+        rollNo: stuRow?.rollNo || sp?.rollNo || '',
+        registrationNo: stuRow?.registrationNo || sp?.registrationNo || '',
+        semester: currentSemester,
+        shift: stuRow?.shift || sp?.shift || 'FIRST_SHIFT',
+        session: stuRow?.session || sp?.session,
+        department: sp?.department
+          ? {
+              id: sp.department.id,
+              name: sp.department.name,
+              code: sp.department.code || '',
+            }
+          : null,
+        institute: sp?.institute || null,
+      },
+      currentSemester,
+      availableSemesters: [1, 2, 3, 4, 5, 6, 7, 8],
+      metrics: {
+        attendance: {
+          totalClassesHeld: attStats.summary?.totalClassesHeld ?? 0,
+          totalPresent: attStats.summary?.totalPresent ?? 0,
+          totalAbsent: attStats.summary?.totalAbsent ?? 0,
+          attendancePercentage: attStats.summary?.attendancePercentage ?? attStats.overallPercentage ?? 0,
+        },
+        academics: {
+          totalEnrolledSubjects: subjects.length,
+          publishedResultsCount: resData.results.length,
+          passedCount: resData.stats?.passedCount ?? 0,
+          failedCount: resData.stats?.failedCount ?? 0,
+          gpa: resData.stats?.gpa ?? 0,
+        },
+      },
+      enrolledSubjects: subjects.map((s) => ({
+        id: s.id,
+        name: s.name,
+        code: s.code,
+        credit: Number(s.credit) || 0,
+      })),
+      recentResults: resData.results.slice(0, 5).map((r) => ({
+        markId: r.markId,
+        examId: r.examId,
+        examName: r.examName,
+        examType: r.examType,
+        subject: r.subject,
+        grade: r.grade,
+        gradePoint: r.gradePoint,
+        obtainedMarks: r.obtainedMarks,
+        totalMarks: r.totalMarks,
+        publishedAt: r.publishedAt || '',
+      })),
+      recentAttendance: attHist.data.slice(0, 5).map((a) => ({
+        id: a.id,
+        status: a.status,
+        date: a.session.date,
+        sessionType: a.session.type,
+        subject: a.session.subject,
+      })),
+    };
+  },
+
 };
