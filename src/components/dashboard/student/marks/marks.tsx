@@ -17,11 +17,7 @@ import { router } from 'expo-router';
 import { studentApi } from '@/services/portalApis';
 import { syncEngine } from '@/offline/syncEngine';
 import { useAuthStore } from '@/store/authStore';
-import {
-  downloadPdfDirectly,
-  isDeviceOnlineForDownload,
-  showOfflinePdfAlert,
-} from '@/utils/downloadPdf';
+import { downloadPdfDirectly } from '@/utils/downloadPdf';
 import { StudentResultsSkeleton } from '@/components/common/Skeleton';
 import { Pagination } from '@/components/common/Pagination';
 import {
