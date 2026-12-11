@@ -373,3 +373,95 @@ export async function generateTeacherMasterOverviewPdf(
   await printAndShareHtml(html, title);
 }
 
+/**
+ * 5. Student Academic Result / Transcript PDF
+ */
+export async function generateStudentResultPdf(
+  examId?: string,
+  title = 'Student_Academic_Result'
+): Promise<void> {
+  const user = await secureStorage.getUser<AuthUser>();
+  const studentId = user?.studentProfile?.id;
+  if (!studentId) {
+    Alert.alert('No Student Profile', 'Student profile is not available offline.');
+    return;
+  }
+
+  if (examId) {
+    const detail = await localReadRepo.getStudentResultDetails(studentId, examId);
+    if (!detail) {
+      Alert.alert('No Local Data', 'Result details are not cached offline.');
+      return;
+    }
+    const bodyHtml = `
+      <div class="meta-grid">
+        <div class="meta-item"><div class="meta-label">Student</div><div class="meta-value">${escapeHtml(user?.name)} (${escapeHtml(user?.studentProfile?.rollNo)})</div></div>
+        <div class="meta-item"><div class="meta-label">Exam</div><div class="meta-value">${escapeHtml(detail.examName)} (${escapeHtml(detail.examType)})</div></div>
+        <div class="meta-item"><div class="meta-label">Semester</div><div class="meta-value">Semester ${escapeHtml(detail.semester)}</div></div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Subject</th>
+            <th class="num">Obtained / Total</th>
+            <th class="num">Percentage</th>
+            <th class="center">Grade</th>
+            <th class="num">GPA</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>${escapeHtml(detail.subject.name)} (${escapeHtml(detail.subject.code)})</td>
+            <td class="num">${escapeHtml(detail.obtainedMarks)} / ${escapeHtml(detail.totalMarks)}</td>
+            <td class="num">${escapeHtml(detail.percentage)}%</td>
+            <td class="center">${escapeHtml(detail.grade)}</td>
+            <td class="num">${detail.gradePoint.toFixed(2)}</td>
+          </tr>
+        </tbody>
+      </table>`;
+    const html = wrapHtmlDocument(detail.examName, `${detail.subject.code} • ${detail.subject.name}`, bodyHtml);
+    await printAndShareHtml(html, title);
+    return;
+  }
+
+  const resData = await localReadRepo.getStudentResults(studentId);
+  const rowsHtml = resData.results
+    .map(
+      (r, idx) => `<tr>
+        <td class="center">${idx + 1}</td>
+        <td>${escapeHtml(r.examName)}</td>
+        <td>${escapeHtml(r.subject.name)} (${escapeHtml(r.subject.code)})</td>
+        <td class="num">${escapeHtml(r.obtainedMarks)} / ${escapeHtml(r.totalMarks)}</td>
+        <td class="num">${escapeHtml(r.percentage)}%</td>
+        <td class="center">${escapeHtml(r.grade)}</td>
+        <td class="num">${r.gradePoint.toFixed(2)}</td>
+      </tr>`
+    )
+    .join('');
+
+  const bodyHtml = `
+    <div class="meta-grid">
+      <div class="meta-item"><div class="meta-label">Student</div><div class="meta-value">${escapeHtml(resData.student.name || user?.name)}</div></div>
+      <div class="meta-item"><div class="meta-label">Roll No</div><div class="meta-value">${escapeHtml(resData.student.rollNo)}</div></div>
+      <div class="meta-item"><div class="meta-label">Semester</div><div class="meta-value">Sem ${escapeHtml(resData.student.semester)}</div></div>
+      <div class="meta-item"><div class="meta-label">GPA</div><div class="meta-value">${(resData.stats?.gpa ?? 0).toFixed(2)}</div></div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="center">#</th>
+          <th>Exam</th>
+          <th>Subject</th>
+          <th class="num">Marks</th>
+          <th class="num">%</th>
+          <th class="center">Grade</th>
+          <th class="num">GPA</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml || '<tr><td colspan="7" class="center">No published results cached</td></tr>'}</tbody>
+    </table>`;
+
+  const html = wrapHtmlDocument('Academic Transcript', `Roll: ${resData.student.rollNo}`, bodyHtml);
+  await printAndShareHtml(html, title);
+}
+
