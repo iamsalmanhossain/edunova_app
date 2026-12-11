@@ -55,8 +55,17 @@ export const academicFeaturesService = {
   },
 
   async createDiaryEntry(payload: CreateDiaryPayload): Promise<ClassDiaryEntry> {
-    const res = await apiClient.post<ClassDiaryEntry>('/dashboard/teacher/diary', payload);
-    return normalizeDiaryEntry(res.data!);
+    const profile = await localReadRepo.getUserProfile();
+    const tp = profile?.teacherProfile;
+    const { entry } = await optimisticWrites.createDiaryEntry({
+      ...payload,
+      shift: tp?.shift || undefined,
+      departmentId: tp?.department?.id,
+      teacherId: tp?.id,
+    });
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return normalizeDiaryEntry(entry);
   },
 
   async getTeacherDiaryEntries(params?: {
@@ -82,44 +91,16 @@ export const academicFeaturesService = {
   },
 
   async updateDiaryEntry(id: string, payload: UpdateDiaryPayload): Promise<ClassDiaryEntry> {
-    try {
-      const res = await apiClient.patch<ClassDiaryEntry>(`/dashboard/teacher/diary/${id}`, payload);
-      return normalizeDiaryEntry(res.data!);
-    } catch (err: unknown) {
-      const status = (err as { status?: number })?.status;
-      if (
-        status === 404 &&
-        payload.subjectId &&
-        payload.semester &&
-        (payload.date || payload.entryDate) &&
-        (payload.topicsTaught || payload.topicsCovered)
-      ) {
-        // Fallback when PATCH /dashboard/teacher/diary/:id is not deployed:
-        // create the updated entry first, then remove the old entry.
-        const created = await this.createDiaryEntry({
-          subjectId: payload.subjectId,
-          semester: payload.semester,
-          date: (payload.date || payload.entryDate)!,
-          chapter: payload.chapter,
-          topicsTaught: (payload.topicsTaught || payload.topicsCovered)!,
-          nextClassPlan: payload.nextClassPlan,
-          classNoteUrl: payload.classNoteUrl || payload.notesUrl,
-          classNoteTitle: payload.classNoteTitle || payload.chapter,
-          hasExam: payload.hasExam ?? payload.hasExamAnnouncement,
-          examTitle: payload.examTitle,
-          examDate: payload.examDate,
-          examType: payload.examType,
-          examSyllabus: payload.examSyllabus || payload.syllabus,
-        });
-        await this.deleteDiaryEntry(id).catch(() => false);
-        return created;
-      }
-      throw err;
-    }
+    const { entry } = await optimisticWrites.updateDiaryEntry(id, payload);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return normalizeDiaryEntry(entry);
   },
 
   async deleteDiaryEntry(id: string): Promise<boolean> {
-    await apiClient.delete(`/dashboard/teacher/diary/${id}`);
+    await optimisticWrites.deleteDiaryEntry(id);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
     return true;
   },
 
