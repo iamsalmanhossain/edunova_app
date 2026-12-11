@@ -198,3 +198,60 @@ export async function generateTeacherExamResultPdf(
   await printAndShareHtml(html, title);
 }
 
+/**
+ * 2. Teacher Single Student Marksheet PDF
+ */
+export async function generateTeacherStudentMarksheetPdf(
+  examId: string,
+  studentId: string,
+  title = 'Student_Marksheet'
+): Promise<void> {
+  const detail = await localReadRepo.getTeacherResultDetails(examId);
+  const student = detail?.students.find((s) => s.studentId === studentId);
+  if (!detail || !student) {
+    Alert.alert('No Local Data', 'Student marksheet is not cached offline.');
+    return;
+  }
+
+  const { exam } = detail;
+  const passMarks = exam.passMarks ?? Math.round(exam.totalMarks * 0.4);
+  const m = student.marksEntry;
+  const passed = m ? m.obtainedMarks >= passMarks : false;
+  const bodyHtml = `
+    <div class="meta-grid">
+      <div class="meta-item"><div class="meta-label">Student Name</div><div class="meta-value">${escapeHtml(student.name)}</div></div>
+      <div class="meta-item"><div class="meta-label">Roll No</div><div class="meta-value">${escapeHtml(student.rollNo)}</div></div>
+      <div class="meta-item"><div class="meta-label">Semester</div><div class="meta-value">Semester ${escapeHtml(exam.semester)}</div></div>
+      <div class="meta-item"><div class="meta-label">Exam</div><div class="meta-value">${escapeHtml(exam.name)} (${escapeHtml(exam.examType)})</div></div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Subject</th>
+          <th class="num">Total Marks</th>
+          <th class="num">Pass Marks</th>
+          <th class="num">Obtained</th>
+          <th class="num">Percentage</th>
+          <th class="center">Grade</th>
+          <th class="num">GPA</th>
+          <th class="center">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>${escapeHtml(exam.subject.name)} (${escapeHtml(exam.subject.code)})</td>
+          <td class="num">${escapeHtml(exam.totalMarks)}</td>
+          <td class="num">${escapeHtml(passMarks)}</td>
+          <td class="num">${m ? escapeHtml(m.obtainedMarks) : '-'}</td>
+          <td class="num">${m?.percentage != null ? `${m.percentage}%` : '-'}</td>
+          <td class="center">${escapeHtml(m?.grade || '-')}</td>
+          <td class="num">${m?.gradePoint != null ? m.gradePoint.toFixed(2) : '-'}</td>
+          <td class="center ${passed ? 'pass' : 'fail'}">${m ? (passed ? 'PASS' : 'FAIL') : 'PENDING'}</td>
+        </tr>
+      </tbody>
+    </table>`;
+
+  const html = wrapHtmlDocument('Student Marksheet', `${student.name} (${student.rollNo})`, bodyHtml);
+  await printAndShareHtml(html, title);
+}
+
