@@ -152,10 +152,6 @@ export default function StudentResults() {
   }, [filteredResults, safePage]);
 
   const handleDownloadPdf = async (examId: string, examTitle: string) => {
-    if (!(await isDeviceOnlineForDownload())) {
-      showOfflinePdfAlert();
-      return;
-    }
     try {
       const pdfUrl = await studentApi.getResultPdfUrl(examId);
       await downloadPdfDirectly(pdfUrl, `${examTitle}_Marksheet`);
