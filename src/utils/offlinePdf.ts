@@ -320,3 +320,56 @@ export async function generateTeacherAttendanceRegisterPdf(
   await printAndShareHtml(html, title);
 }
 
+/**
+ * 4. Teacher Subject Master Overview PDF
+ */
+export async function generateTeacherMasterOverviewPdf(
+  subjectId: string,
+  semester?: number,
+  title = 'Subject_Master_Overview'
+): Promise<void> {
+  const data = await localReadRepo.getMasterSubjectOverview(subjectId, semester);
+  const rowsHtml = data.students
+    .map(
+      (st) => `<tr>
+        <td class="center">${st.sl}</td>
+        <td>${escapeHtml(st.rollNo)}</td>
+        <td>${escapeHtml(st.studentName)}</td>
+        <td class="num">${st.totalPresent}/${st.totalClassesHeld} (${st.attendancePercentage}%)</td>
+        <td class="num">${st.totalMarksObtained}/${st.totalMaxMarks}</td>
+        <td class="num">${st.overallPercentage}%</td>
+        <td class="center">${escapeHtml(st.overallGrade)}</td>
+      </tr>`
+    )
+    .join('');
+
+  const bodyHtml = `
+    <div class="meta-grid">
+      <div class="meta-item"><div class="meta-label">Subject</div><div class="meta-value">${escapeHtml(data.subjectName)} (${escapeHtml(data.subjectCode)})</div></div>
+      <div class="meta-item"><div class="meta-label">Semester</div><div class="meta-value">Sem ${escapeHtml(data.semester)}</div></div>
+      <div class="meta-item"><div class="meta-label">Avg Attendance</div><div class="meta-value">${data.classAvgAttendance}%</div></div>
+      <div class="meta-item"><div class="meta-label">Avg Marks</div><div class="meta-value">${data.classAvgMarksPct}%</div></div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="center">#</th>
+          <th>Roll</th>
+          <th>Student Name</th>
+          <th class="num">Attendance</th>
+          <th class="num">Total Marks</th>
+          <th class="num">Overall %</th>
+          <th class="center">Grade</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml || '<tr><td colspan="7" class="center">No student data available</td></tr>'}</tbody>
+    </table>`;
+
+  const html = wrapHtmlDocument(
+    'Subject Master Overview',
+    `${data.subjectCode} • ${data.subjectName}`,
+    bodyHtml
+  );
+  await printAndShareHtml(html, title);
+}
+
