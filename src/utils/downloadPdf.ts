@@ -32,6 +32,10 @@ async function downloadBinaryDirectly(
   mimeType: string
 ): Promise<void> {
   if (!(await isDeviceOnlineForDownload())) {
+    if (ext === 'pdf' && url) {
+      const handled = await tryGenerateOfflinePdfFromUrl(url, title);
+      if (handled) return;
+    }
     showOfflinePdfAlert();
     return;
   }
