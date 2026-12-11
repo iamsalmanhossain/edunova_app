@@ -194,11 +194,19 @@ export const academicFeaturesService = {
     subjectId: string;
     semester?: number;
   }): Promise<AttendanceRegisterData> {
+    const isOnline = useSyncStore.getState().isOnline;
+    if (!isOnline) {
+      return localReadRepo.getAttendanceRegister(params.subjectId, params.semester);
+    }
     const query = new URLSearchParams({ subjectId: params.subjectId });
     if (params.semester) query.set('semester', params.semester.toString());
-    const res = await apiClient.get<AttendanceRegisterData>(
-      `/dashboard/teacher/attendance/register?${query.toString()}`
-    );
-    return res.data!;
+    try {
+      const res = await apiClient.get<AttendanceRegisterData>(
+        `/dashboard/teacher/attendance/register?${query.toString()}`
+      );
+      return res.data!;
+    } catch {
+      return localReadRepo.getAttendanceRegister(params.subjectId, params.semester);
+    }
   },
 };
