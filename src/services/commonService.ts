@@ -1,8 +1,9 @@
 import { Platform } from 'react-native';
 import { apiClient, API_BASE_URL } from './apiClient';
 import { secureStorage } from './secureStorage';
+import { localReadRepo } from '../offline/readRepo';
 import { optimisticWrites } from '../offline/optimisticWrites';
-import { outboxRepo } from '../offline/syncRepo';
+import { outboxRepo, syncApplyRepo } from '../offline/syncRepo';
 import { syncEngine } from '../offline/syncEngine';
 import { useSyncStore } from '../store/syncStore';
 import {
@@ -363,25 +364,45 @@ export const commonService = {
     return this.uploadFile(formData);
   },
 
-  // D. Institutes & Departments (Public)
+  // D. Institutes & Departments (Public, Offline-first fallback)
   async getInstitutes(): Promise<Institute[]> {
-    const res = await apiClient.get<Institute[] | { data?: Institute[] }>('/institutes?limit=100', {
-      skipAuth: true,
-    });
-    const raw = res.data;
-    if (Array.isArray(raw)) return raw;
-    if (raw && Array.isArray(raw.data)) return raw.data;
-    return [];
+    const isOnline = useSyncStore.getState().isOnline;
+    if (!isOnline) {
+      return localReadRepo.getInstitutes();
+    }
+    try {
+      const res = await apiClient.get<Institute[] | { data?: Institute[] }>('/institutes?limit=100', {
+        skipAuth: true,
+      });
+      const raw = res.data;
+      const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.data) ? raw.data : [];
+      for (const inst of list) {
+        await syncApplyRepo.upsertInstitute(inst as unknown as Record<string, unknown>);
+      }
+      return list;
+    } catch {
+      return localReadRepo.getInstitutes();
+    }
   },
 
   async getDepartments(instituteId?: string): Promise<Department[]> {
+    const isOnline = useSyncStore.getState().isOnline;
+    if (!isOnline) {
+      return localReadRepo.getDepartments(instituteId);
+    }
     const qs = instituteId ? `?instituteId=${encodeURIComponent(instituteId)}&limit=100` : '?limit=100';
-    const res = await apiClient.get<Department[] | { data?: Department[] }>(`/departments${qs}`, {
-      skipAuth: true,
-    });
-    const raw = res.data;
-    if (Array.isArray(raw)) return raw;
-    if (raw && Array.isArray(raw.data)) return raw.data;
-    return [];
+    try {
+      const res = await apiClient.get<Department[] | { data?: Department[] }>(`/departments${qs}`, {
+        skipAuth: true,
+      });
+      const raw = res.data;
+      const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.data) ? raw.data : [];
+      for (const dept of list) {
+        await syncApplyRepo.upsertDepartment(dept as unknown as Record<string, unknown>);
+      }
+      return list;
+    } catch {
+      return localReadRepo.getDepartments(instituteId);
+    }
   },
 };
