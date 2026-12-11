@@ -4,6 +4,7 @@ import * as Sharing from 'expo-sharing';
 import * as Haptics from 'expo-haptics';
 import * as Network from 'expo-network';
 import { useSyncStore } from '../store/syncStore';
+import { tryGenerateOfflinePdfFromUrl } from './offlinePdf';
 
 export async function isDeviceOnlineForDownload(): Promise<boolean> {
   if (!useSyncStore.getState().isOnline) {
