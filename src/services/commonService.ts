@@ -172,18 +172,25 @@ export const commonService = {
   async getMyProfile(): Promise<UserProfile> {
     const isOnline = useSyncStore.getState().isOnline;
     const cached = await secureStorage.getUser<AuthUser>();
-    if (!isOnline && cached) {
-      return cached as unknown as UserProfile;
+    const localProfile = await localReadRepo.getUserProfile();
+    if (!isOnline) {
+      if (localProfile) return localProfile;
+      if (cached) return cached as unknown as UserProfile;
     }
 
     const outboxBefore = await outboxRepo.getAllItems();
-    const hasProfileMutation = outboxBefore.some((m) => m.action === 'UPDATE_STUDENT_PROFILE');
+    const hasProfileMutation = outboxBefore.some(
+      (m) => m.action === 'UPDATE_STUDENT_PROFILE' || m.action === 'UPDATE_USER_PROFILE'
+    );
     if (hasProfileMutation) {
       await syncEngine.syncNow({ silent: true });
       const outboxAfter = await outboxRepo.getAllItems();
-      const stillPending = outboxAfter.some((m) => m.action === 'UPDATE_STUDENT_PROFILE');
-      if (stillPending && cached) {
-        return cached as unknown as UserProfile;
+      const stillPending = outboxAfter.some(
+        (m) => m.action === 'UPDATE_STUDENT_PROFILE' || m.action === 'UPDATE_USER_PROFILE'
+      );
+      if (stillPending) {
+        if (localProfile) return localProfile;
+        if (cached) return cached as unknown as UserProfile;
       }
     }
 
@@ -199,25 +206,27 @@ export const commonService = {
           ? (raw as { data: UserProfile }).data
           : (raw as UserProfile);
 
-      if (profile && cached) {
-        await secureStorage.setUser({ ...cached, ...profile });
+      if (profile) {
+        await syncApplyRepo.upsertUserProfile(profile as unknown as Record<string, unknown>);
+        if (cached) {
+          await secureStorage.setUser({ ...cached, ...profile });
+        }
       }
       return profile;
     } catch (err) {
-      if (cached) {
-        return cached as unknown as UserProfile;
-      }
+      if (localProfile) return localProfile;
+      if (cached) return cached as unknown as UserProfile;
       throw err;
     }
   },
 
   async updateMyProfile(payload: UpdateUserProfilePayload): Promise<UserProfile> {
     const cached = await secureStorage.getUser<AuthUser>();
-    if (cached && (cached.role === 'STUDENT' || cached.studentProfile?.id)) {
-      await optimisticWrites.updateStudentProfile(
-        cached.studentProfile?.id,
+    if (cached) {
+      await optimisticWrites.updateUserProfile(
         cached.id,
-        payload
+        payload,
+        cached.studentProfile?.id
       );
 
       const spPatch = payload.studentProfile || {};
@@ -232,12 +241,21 @@ export const commonService = {
           }
         : undefined;
 
+      const tpPatch = payload.teacherProfile || {};
+      const nextTeacherProfile = cached.teacherProfile
+        ? {
+            ...cached.teacherProfile,
+            ...tpPatch,
+          }
+        : undefined;
+
       const updatedUser: AuthUser = {
         ...cached,
         ...(payload.name !== undefined ? { name: payload.name } : {}),
         ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
         ...(payload.avatarUrl !== undefined ? { avatarUrl: payload.avatarUrl } : {}),
         studentProfile: nextStudentProfile,
+        teacherProfile: nextTeacherProfile,
       };
       await secureStorage.setUser(updatedUser);
       await useSyncStore.getState().refreshOutboxState();
