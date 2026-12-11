@@ -465,3 +465,57 @@ export async function generateStudentResultPdf(
   await printAndShareHtml(html, title);
 }
 
+/**
+ * Matches an API PDF URL and generates the corresponding offline PDF from local SQLite.
+ */
+export async function tryGenerateOfflinePdfFromUrl(url: string, title = 'BDEduNova_Document'): Promise<boolean> {
+  try {
+    const parsed = new URL(url, 'https://edunova.local');
+    const path = parsed.pathname;
+
+    // 1. Teacher Exam Result PDF: /dashboard/teacher/results/:examId/pdf
+    const teacherResultMatch = path.match(/\/dashboard\/teacher\/results\/([^/]+)\/pdf/);
+    if (teacherResultMatch) {
+      await generateTeacherExamResultPdf(teacherResultMatch[1], title);
+      return true;
+    }
+
+    // 2. Teacher Attendance Register PDF: /dashboard/teacher/attendance/register/pdf?subjectId=...&semester=...
+    if (path.includes('/dashboard/teacher/attendance/register/pdf')) {
+      const subjectId = parsed.searchParams.get('subjectId') || '';
+      const semParam = parsed.searchParams.get('semester');
+      const semester = semParam ? Number(semParam) : undefined;
+      if (subjectId) {
+        await generateTeacherAttendanceRegisterPdf(subjectId, semester, title);
+        return true;
+      }
+    }
+
+    // 3. Teacher Subject Master Overview PDF: /dashboard/teacher/marks/subject-overview/pdf?subjectId=...&semester=...
+    if (path.includes('/dashboard/teacher/marks/subject-overview/pdf')) {
+      const subjectId = parsed.searchParams.get('subjectId') || '';
+      const semParam = parsed.searchParams.get('semester');
+      const semester = semParam ? Number(semParam) : undefined;
+      if (subjectId) {
+        await generateTeacherMasterOverviewPdf(subjectId, semester, title);
+        return true;
+      }
+    }
+
+    // 4. Student Result PDF: /dashboard/student/results/:examId/pdf
+    const studentResultMatch = path.match(/\/dashboard\/student\/results\/([^/]+)\/pdf/);
+    if (studentResultMatch) {
+      await generateStudentResultPdf(studentResultMatch[1], title);
+      return true;
+    }
+
+    // 5. Student Transcript PDF
+    if (path.includes('/dashboard/student/results')) {
+      await generateStudentResultPdf(undefined, title);
+      return true;
+    }
+  } catch (err) {
+    console.warn('[OfflinePDF] Failed to generate offline PDF:', err);
+  }
+  return false;
+}
