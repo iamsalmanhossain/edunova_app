@@ -73,21 +73,41 @@ export const academicFeaturesService = {
     semester?: number;
     shift?: string;
   }): Promise<{ entries: ClassDiaryEntry[]; total: number }> {
+    const isOnline = useSyncStore.getState().isOnline;
+    const hasLocal = await localReadRepo.hasAnyLocalData();
+    if (!isOnline || hasLocal) {
+      const local = await localReadRepo.getDiaryEntries(params);
+      if (local.entries.length > 0 || !isOnline) {
+        return {
+          entries: local.entries.map(normalizeDiaryEntry),
+          total: local.total,
+        };
+      }
+    }
+
     const query = new URLSearchParams();
     if (params?.subjectId) query.set('subjectId', params.subjectId);
     if (params?.semester) query.set('semester', params.semester.toString());
     if (params?.shift) query.set('shift', params.shift);
 
     const qs = query.toString() ? `?${query.toString()}` : '';
-    const res = await apiClient.get<{ entries?: ClassDiaryEntry[]; total?: number } | ClassDiaryEntry[]>(
-      `/dashboard/teacher/diary${qs}`
-    );
-    const raw = res.data;
-    const list = Array.isArray(raw) ? raw : raw?.entries || [];
-    return {
-      entries: list.map(normalizeDiaryEntry),
-      total: (!Array.isArray(raw) && raw?.total) || list.length,
-    };
+    try {
+      const res = await apiClient.get<{ entries?: ClassDiaryEntry[]; total?: number } | ClassDiaryEntry[]>(
+        `/dashboard/teacher/diary${qs}`
+      );
+      const raw = res.data;
+      const list = Array.isArray(raw) ? raw : raw?.entries || [];
+      return {
+        entries: list.map(normalizeDiaryEntry),
+        total: (!Array.isArray(raw) && raw?.total) || list.length,
+      };
+    } catch {
+      const local = await localReadRepo.getDiaryEntries(params);
+      return {
+        entries: local.entries.map(normalizeDiaryEntry),
+        total: local.total,
+      };
+    }
   },
 
   async updateDiaryEntry(id: string, payload: UpdateDiaryPayload): Promise<ClassDiaryEntry> {
@@ -107,41 +127,67 @@ export const academicFeaturesService = {
   async getStudentDiaryEntries(
     semester?: number
   ): Promise<{ entries: ClassDiaryEntry[]; total: number; currentSemester?: number }> {
+    const isOnline = useSyncStore.getState().isOnline;
+    const local = await localReadRepo.getDiaryEntries({ semester });
+    if (!isOnline || local.entries.length > 0) {
+      return {
+        entries: local.entries.map(normalizeDiaryEntry),
+        total: local.total,
+        currentSemester: semester,
+      };
+    }
+
     const qs = semester ? `?semester=${semester}` : '';
-    const res = await apiClient.get<{ entries?: ClassDiaryEntry[]; total?: number; currentSemester?: number } | ClassDiaryEntry[]>(
-      `/dashboard/student/diary${qs}`
-    );
-    const fullRes = res as unknown as {
-      data?: unknown;
-      total?: number;
-      currentSemester?: number;
-    };
-    const raw = res.data;
-    const list = Array.isArray(raw)
-      ? raw
-      : (raw as { entries?: ClassDiaryEntry[]; data?: ClassDiaryEntry[] })?.entries ||
-        (raw as { data?: ClassDiaryEntry[] })?.data ||
-        [];
-    return {
-      entries: list.map(normalizeDiaryEntry),
-      total:
-        (!Array.isArray(raw) && (raw as { total?: number })?.total) ||
-        fullRes.total ||
-        list.length,
-      currentSemester:
-        (!Array.isArray(raw) && (raw as { currentSemester?: number })?.currentSemester) ||
-        fullRes.currentSemester,
-    };
+    try {
+      const res = await apiClient.get<{ entries?: ClassDiaryEntry[]; total?: number; currentSemester?: number } | ClassDiaryEntry[]>(
+        `/dashboard/student/diary${qs}`
+      );
+      const fullRes = res as unknown as {
+        data?: unknown;
+        total?: number;
+        currentSemester?: number;
+      };
+      const raw = res.data;
+      const list = Array.isArray(raw)
+        ? raw
+        : (raw as { entries?: ClassDiaryEntry[]; data?: ClassDiaryEntry[] })?.entries ||
+          (raw as { data?: ClassDiaryEntry[] })?.data ||
+          [];
+      return {
+        entries: list.map(normalizeDiaryEntry),
+        total:
+          (!Array.isArray(raw) && (raw as { total?: number })?.total) ||
+          fullRes.total ||
+          list.length,
+        currentSemester:
+          (!Array.isArray(raw) && (raw as { currentSemester?: number })?.currentSemester) ||
+          fullRes.currentSemester,
+      };
+    } catch {
+      return {
+        entries: local.entries.map(normalizeDiaryEntry),
+        total: local.total,
+        currentSemester: semester,
+      };
+    }
   },
 
   async getUpcomingReminders(): Promise<ExamReminderItem[]> {
-    const res = await apiClient.get<ExamReminderItem[] | { reminders?: ExamReminderItem[] }>(
-      '/dashboard/reminders'
-    );
-    const raw = res.data;
-    if (Array.isArray(raw)) return raw;
-    if (raw && Array.isArray(raw.reminders)) return raw.reminders;
-    return [];
+    const isOnline = useSyncStore.getState().isOnline;
+    if (!isOnline) {
+      return localReadRepo.getUpcomingReminders();
+    }
+    try {
+      const res = await apiClient.get<ExamReminderItem[] | { reminders?: ExamReminderItem[] }>(
+        '/dashboard/reminders'
+      );
+      const raw = res.data;
+      if (Array.isArray(raw)) return raw;
+      if (raw && Array.isArray(raw.reminders)) return raw.reminders;
+      return [];
+    } catch {
+      return localReadRepo.getUpcomingReminders();
+    }
   },
 
   async getAttendanceRegister(params: {
