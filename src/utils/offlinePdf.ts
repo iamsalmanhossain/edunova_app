@@ -116,3 +116,85 @@ async function printAndShareHtml(html: string, title: string): Promise<void> {
   }
 }
 
+/**
+ * 1. Teacher Exam Result Sheet PDF (full class table)
+ */
+export async function generateTeacherExamResultPdf(
+  examId: string,
+  title = 'Exam_Result_Sheet'
+): Promise<void> {
+  const detail = await localReadRepo.getTeacherResultDetails(examId);
+  if (!detail) {
+    Alert.alert('No Local Data', 'Exam details are not cached offline yet.');
+    return;
+  }
+
+  const { exam, students } = detail;
+  const passMarks = exam.passMarks ?? Math.round(exam.totalMarks * 0.4);
+  let passedCount = 0;
+  let failedCount = 0;
+  let marksSum = 0;
+  let enteredCount = 0;
+
+  const rowsHtml = students
+    .map((s, idx) => {
+      const m = s.marksEntry;
+      const pct =
+        m?.percentage ??
+        (exam.totalMarks > 0 && m ? Math.round((m.obtainedMarks / exam.totalMarks) * 100) : 0);
+      const passed = m ? m.obtainedMarks >= passMarks : false;
+      if (m) {
+        enteredCount += 1;
+        marksSum += m.obtainedMarks;
+        if (passed) passedCount += 1;
+        else failedCount += 1;
+      }
+      return `<tr>
+        <td class="center">${idx + 1}</td>
+        <td>${escapeHtml(s.rollNo)}</td>
+        <td>${escapeHtml(s.name)}</td>
+        <td class="num">${m ? escapeHtml(m.obtainedMarks) : '-'} / ${escapeHtml(exam.totalMarks)}</td>
+        <td class="num">${m ? `${pct}%` : '-'}</td>
+        <td class="center">${escapeHtml(m?.grade || '-')}</td>
+        <td class="num">${m?.gradePoint != null ? m.gradePoint.toFixed(2) : '-'}</td>
+        <td class="center ${m ? (passed ? 'pass' : 'fail') : ''}">${m ? (passed ? 'PASS' : 'FAIL') : 'PENDING'}</td>
+      </tr>`;
+    })
+    .join('');
+
+  const passRate = enteredCount > 0 ? Math.round((passedCount / enteredCount) * 100) : 0;
+  const averageMarks = enteredCount > 0 ? (marksSum / enteredCount).toFixed(1) : '0';
+
+  const bodyHtml = `
+    <div class="meta-grid">
+      <div class="meta-item"><div class="meta-label">Subject</div><div class="meta-value">${escapeHtml(exam.subject.name)} (${escapeHtml(exam.subject.code)})</div></div>
+      <div class="meta-item"><div class="meta-label">Semester / Shift</div><div class="meta-value">Sem ${escapeHtml(exam.semester)} • ${escapeHtml(exam.shift)}</div></div>
+      <div class="meta-item"><div class="meta-label">Total / Pass Marks</div><div class="meta-value">${escapeHtml(exam.totalMarks)} / ${escapeHtml(passMarks)}</div></div>
+      <div class="meta-item"><div class="meta-label">Status</div><div class="meta-value">${escapeHtml(exam.status)}</div></div>
+      <div class="meta-item"><div class="meta-label">Pass Rate</div><div class="meta-value">${passRate}% (${passedCount} Passed, ${failedCount} Failed)</div></div>
+      <div class="meta-item"><div class="meta-label">Average Marks</div><div class="meta-value">${averageMarks}</div></div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="center">#</th>
+          <th>Roll No</th>
+          <th>Student Name</th>
+          <th class="num">Marks</th>
+          <th class="num">%</th>
+          <th class="center">Grade</th>
+          <th class="num">GPA</th>
+          <th class="center">Result</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml || '<tr><td colspan="8" class="center">No student marks recorded</td></tr>'}</tbody>
+    </table>`;
+
+  const html = wrapHtmlDocument(
+    exam.name || 'Exam Result Sheet',
+    `${exam.subject.code} • ${exam.subject.name}`,
+    bodyHtml
+  );
+  await printAndShareHtml(html, title);
+}
+
