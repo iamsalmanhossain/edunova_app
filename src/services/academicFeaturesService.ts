@@ -1,4 +1,8 @@
 import { apiClient } from './apiClient';
+import { localReadRepo } from '../offline/readRepo';
+import { optimisticWrites } from '../offline/optimisticWrites';
+import { syncEngine } from '../offline/syncEngine';
+import { useSyncStore } from '../store/syncStore';
 import {
   SubjectMasterOverviewData,
   CreateDiaryPayload,
@@ -31,14 +35,23 @@ export const academicFeaturesService = {
     subjectId: string,
     semester?: number
   ): Promise<SubjectMasterOverviewData> {
+    const isOnline = useSyncStore.getState().isOnline;
+    if (!isOnline) {
+      return localReadRepo.getMasterSubjectOverview(subjectId, semester);
+    }
+
     const query = new URLSearchParams();
     query.set('subjectId', subjectId);
     if (semester) query.set('semester', semester.toString());
 
-    const res = await apiClient.get<SubjectMasterOverviewData>(
-      `/dashboard/teacher/marks/subject-overview?${query.toString()}`
-    );
-    return res.data!;
+    try {
+      const res = await apiClient.get<SubjectMasterOverviewData>(
+        `/dashboard/teacher/marks/subject-overview?${query.toString()}`
+      );
+      return res.data!;
+    } catch {
+      return localReadRepo.getMasterSubjectOverview(subjectId, semester);
+    }
   },
 
   async createDiaryEntry(payload: CreateDiaryPayload): Promise<ClassDiaryEntry> {
