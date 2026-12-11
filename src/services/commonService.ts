@@ -21,13 +21,40 @@ export const commonService = {
     unreadOnly?: boolean;
     limit?: number;
   }): Promise<{ items: AcademicNotification[]; unreadCount: number }> {
+    const isOnline = useSyncStore.getState().isOnline;
+    if (!isOnline) {
+      return localReadRepo.getNotifications(params?.unreadOnly);
+    }
+
     const query = new URLSearchParams();
     if (params?.unreadOnly != null) query.set('unreadOnly', String(params.unreadOnly));
     if (params?.limit) query.set('limit', params.limit.toString());
     const qs = query.toString() ? `?${query.toString()}` : '';
-    const res = await apiClient.get<
-      | AcademicNotification[]
-      | {
+    try {
+      const res = await apiClient.get<
+        | AcademicNotification[]
+        | {
+            data?:
+              | AcademicNotification[]
+              | {
+                  data?: AcademicNotification[];
+                  notifications?: AcademicNotification[];
+                  unreadCount?: number;
+                };
+            notifications?: AcademicNotification[];
+            unreadCount?: number;
+          }
+      >(`/dashboard/notifications${qs}`);
+
+      const raw = res.data as unknown;
+      let items: AcademicNotification[] = [];
+      let unreadCount = 0;
+
+      if (Array.isArray(raw)) {
+        items = raw;
+        unreadCount = items.filter((n) => !n.isRead).length;
+      } else if (raw && typeof raw === 'object') {
+        const obj = raw as {
           data?:
             | AcademicNotification[]
             | {
@@ -37,55 +64,44 @@ export const commonService = {
               };
           notifications?: AcademicNotification[];
           unreadCount?: number;
-        }
-    >(`/dashboard/notifications${qs}`);
-
-    const raw = res.data as unknown;
-    let items: AcademicNotification[] = [];
-    let unreadCount = 0;
-
-    if (Array.isArray(raw)) {
-      items = raw;
-      unreadCount = items.filter((n) => !n.isRead).length;
-    } else if (raw && typeof raw === 'object') {
-      const obj = raw as {
-        data?:
-          | AcademicNotification[]
-          | {
-              data?: AcademicNotification[];
-              notifications?: AcademicNotification[];
-              unreadCount?: number;
-            };
-        notifications?: AcademicNotification[];
-        unreadCount?: number;
-      };
-      if (Array.isArray(obj.data)) {
-        items = obj.data;
-        unreadCount =
-          typeof obj.unreadCount === 'number'
-            ? obj.unreadCount
-            : items.filter((n) => !n.isRead).length;
-      } else if (obj.data && typeof obj.data === 'object') {
-        items = obj.data.data || obj.data.notifications || [];
-        unreadCount =
-          typeof obj.data.unreadCount === 'number'
-            ? obj.data.unreadCount
-            : typeof obj.unreadCount === 'number'
+        };
+        if (Array.isArray(obj.data)) {
+          items = obj.data;
+          unreadCount =
+            typeof obj.unreadCount === 'number'
               ? obj.unreadCount
               : items.filter((n) => !n.isRead).length;
-      } else {
-        items = obj.notifications || [];
-        unreadCount =
-          typeof obj.unreadCount === 'number'
-            ? obj.unreadCount
-            : items.filter((n) => !n.isRead).length;
+        } else if (obj.data && typeof obj.data === 'object') {
+          items = obj.data.data || obj.data.notifications || [];
+          unreadCount =
+            typeof obj.data.unreadCount === 'number'
+              ? obj.data.unreadCount
+              : typeof obj.unreadCount === 'number'
+                ? obj.unreadCount
+                : items.filter((n) => !n.isRead).length;
+        } else {
+          items = obj.notifications || [];
+          unreadCount =
+            typeof obj.unreadCount === 'number'
+              ? obj.unreadCount
+              : items.filter((n) => !n.isRead).length;
+        }
       }
-    }
 
-    return { items, unreadCount };
+      for (const n of items) {
+        await syncApplyRepo.upsertNotification(n as unknown as Record<string, unknown>);
+      }
+      return { items, unreadCount };
+    } catch {
+      return localReadRepo.getNotifications(params?.unreadOnly);
+    }
   },
 
   async getUnreadCount(): Promise<number> {
+    const isOnline = useSyncStore.getState().isOnline;
+    if (!isOnline) {
+      return localReadRepo.getUnreadNotificationCount();
+    }
     try {
       const res = await apiClient.get<
         | number
@@ -112,29 +128,44 @@ export const commonService = {
       }
       return 0;
     } catch {
-      return 0;
+      return localReadRepo.getUnreadNotificationCount();
     }
   },
 
   async markNotificationAsRead(id: string): Promise<AcademicNotification> {
-    const res = await apiClient.patch<AcademicNotification>(
-      `/dashboard/notifications/${id}/read`,
-      {}
+    await optimisticWrites.markNotificationRead(id);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    const { items } = await localReadRepo.getNotifications();
+    return (
+      items.find((n) => n.id === id) || {
+        id,
+        recipientUserId: '',
+        senderName: 'System',
+        senderRole: 'SYSTEM',
+        type: 'SYSTEM_NOTICE',
+        title: '',
+        message: '',
+        route: '',
+        isRead: true,
+        readAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      }
     );
-    return res.data!;
   },
 
   async markAllNotificationsAsRead(): Promise<{ success: boolean; updatedCount: number }> {
-    const res = await apiClient.patch<{ success: boolean; updatedCount: number }>(
-      '/dashboard/notifications/mark-all-read',
-      {}
-    );
-    return res.data ?? { success: true, updatedCount: 0 };
+    const { updatedCount } = await optimisticWrites.markAllNotificationsRead();
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return { success: true, updatedCount };
   },
 
   async deleteNotification(id: string): Promise<{ success: boolean }> {
-    const res = await apiClient.delete<{ success: boolean }>(`/dashboard/notifications/${id}`);
-    return res.data ?? { success: true };
+    await optimisticWrites.deleteNotification(id);
+    await useSyncStore.getState().refreshOutboxState();
+    void syncEngine.syncNow({ silent: true });
+    return { success: true };
   },
 
   // B. User Profile (/users/profile)
