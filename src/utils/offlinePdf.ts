@@ -255,3 +255,68 @@ export async function generateTeacherStudentMarksheetPdf(
   await printAndShareHtml(html, title);
 }
 
+/**
+ * 3. Teacher Attendance Register PDF
+ */
+export async function generateTeacherAttendanceRegisterPdf(
+  subjectId: string,
+  semester?: number,
+  title = 'Attendance_Register'
+): Promise<void> {
+  const reg = await localReadRepo.getAttendanceRegister(subjectId, semester);
+  const sessions = reg.sessions || [];
+  const dateHeaders = sessions
+    .map((s) => `<th class="center">${escapeHtml(s.dateStr.slice(5, 10))}</th>`)
+    .join('');
+
+  const rowsHtml = reg.students
+    .map((st, idx) => {
+      const cells = sessions
+        .map((sess) => {
+          const code = st.attendanceMap?.[sess.id] || '-';
+          const cls = code === 'P' ? 'pass' : code === 'A' ? 'fail' : '';
+          return `<td class="center ${cls}">${escapeHtml(code)}</td>`;
+        })
+        .join('');
+      return `<tr>
+        <td class="center">${idx + 1}</td>
+        <td>${escapeHtml(st.rollNo)}</td>
+        <td>${escapeHtml(st.name)}</td>
+        ${cells}
+        <td class="num">${st.totalPresent}</td>
+        <td class="num">${st.totalAbsent}</td>
+        <td class="num">${st.percentage}%</td>
+      </tr>`;
+    })
+    .join('');
+
+  const bodyHtml = `
+    <div class="meta-grid">
+      <div class="meta-item"><div class="meta-label">Subject</div><div class="meta-value">${escapeHtml(reg.subjectName)} (${escapeHtml(reg.subjectCode)})</div></div>
+      <div class="meta-item"><div class="meta-label">Semester / Shift</div><div class="meta-value">Sem ${escapeHtml(reg.semester)} • ${escapeHtml(reg.shift)}</div></div>
+      <div class="meta-item"><div class="meta-label">Total Classes Held</div><div class="meta-value">${escapeHtml(reg.totalHeld ?? sessions.length)}</div></div>
+      <div class="meta-item"><div class="meta-label">Average Attendance</div><div class="meta-value">${escapeHtml(reg.summary?.averageAttendanceRate ?? 0)}%</div></div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="center">#</th>
+          <th>Roll</th>
+          <th>Student Name</th>
+          ${dateHeaders}
+          <th class="num">P</th>
+          <th class="num">A</th>
+          <th class="num">%</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml || '<tr><td colspan="6" class="center">No attendance sessions recorded</td></tr>'}</tbody>
+    </table>`;
+
+  const html = wrapHtmlDocument(
+    'Attendance Register',
+    `${reg.subjectCode} • ${reg.subjectName} (Sem ${reg.semester})`,
+    bodyHtml
+  );
+  await printAndShareHtml(html, title);
+}
+
