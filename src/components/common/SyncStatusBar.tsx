@@ -74,6 +74,12 @@ export const SyncStatusBar: React.FC = () => {
   }, []);
 
   const hasIssues = failedCount > 0 || Boolean(lastError);
+
+  // Hide the offline/sync banner once back online and everything is synced
+  if (isOnline && !isSyncing && pendingCount === 0 && failedCount === 0 && !lastError) {
+    return null;
+  }
+
   const bgColor = !isOnline
     ? '#fef3c7'
     : failedCount > 0

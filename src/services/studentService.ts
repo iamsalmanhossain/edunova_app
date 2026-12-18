@@ -47,9 +47,8 @@ export const studentService = {
    */
   async getAttendanceStats(): Promise<StudentAttendanceStatsData> {
     const studentId = await getCurrentStudentId();
-    const hasLocal = await localReadRepo.hasAnyLocalData();
-    const isOnline = useSyncStore.getState().isOnline;
-    if (studentId && (hasLocal || !isOnline)) {
+    const { isOnline, pendingCount } = useSyncStore.getState();
+    if (studentId && (!isOnline || pendingCount > 0)) {
       return localReadRepo.getStudentAttendanceStats(studentId);
     }
 
@@ -82,9 +81,8 @@ export const studentService = {
     params?: QueryStudentAttendanceParams
   ): Promise<StudentAttendanceHistoryResponse> {
     const studentId = await getCurrentStudentId();
-    const hasLocal = await localReadRepo.hasAnyLocalData();
-    const isOnline = useSyncStore.getState().isOnline;
-    if (studentId && (hasLocal || !isOnline)) {
+    const { isOnline, pendingCount } = useSyncStore.getState();
+    if (studentId && (!isOnline || pendingCount > 0)) {
       return localReadRepo.getStudentAttendanceHistory(studentId, params);
     }
 
@@ -151,9 +149,8 @@ export const studentService = {
    */
   async getResults(params?: QueryStudentResultsParams): Promise<StudentResultsResponse> {
     const studentId = await getCurrentStudentId();
-    const hasLocal = await localReadRepo.hasAnyLocalData();
-    const isOnline = useSyncStore.getState().isOnline;
-    if (studentId && (hasLocal || !isOnline)) {
+    const { isOnline, pendingCount } = useSyncStore.getState();
+    if (studentId && (!isOnline || pendingCount > 0)) {
       return localReadRepo.getStudentResults(studentId, params);
     }
 

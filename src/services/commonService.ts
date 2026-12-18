@@ -223,12 +223,13 @@ export const commonService = {
 
   async updateMyProfile(payload: UpdateUserProfilePayload): Promise<UserProfile> {
     const cached = await secureStorage.getUser<AuthUser>();
-    if (cached) {
-      await optimisticWrites.updateUserProfile(
-        cached.id,
-        payload,
-        cached.studentProfile?.id
-      );
+    const isOnline = useSyncStore.getState().isOnline;
+
+    const applyLocalProfileCache = async (profileObj?: UserProfile) => {
+      if (profileObj) {
+        await syncApplyRepo.upsertUserProfile(profileObj as unknown as Record<string, unknown>);
+      }
+      if (!cached) return profileObj as UserProfile;
 
       const spPatch = payload.studentProfile || {};
       const nextStudentProfile = cached.studentProfile
@@ -252,16 +253,65 @@ export const commonService = {
 
       const updatedUser: AuthUser = {
         ...cached,
+        ...(profileObj || {}),
         ...(payload.name !== undefined ? { name: payload.name } : {}),
         ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
         ...(payload.avatarUrl !== undefined ? { avatarUrl: payload.avatarUrl } : {}),
-        studentProfile: nextStudentProfile,
-        teacherProfile: nextTeacherProfile,
+        studentProfile: profileObj?.studentProfile ?? nextStudentProfile,
+        teacherProfile: profileObj?.teacherProfile ?? nextTeacherProfile,
       };
       await secureStorage.setUser(updatedUser);
-      await useSyncStore.getState().refreshOutboxState();
-      void syncEngine.syncNow({ silent: true });
+      await syncApplyRepo.upsertUserProfile(updatedUser as unknown as Record<string, unknown>);
       return updatedUser as unknown as UserProfile;
+    };
+
+    // If online, update server directly so no unnecessary pending outbox item remains
+    if (isOnline) {
+      try {
+        const res = await apiClient.patch<UserProfile | { data?: UserProfile }>(
+          '/users/profile',
+          payload
+        );
+        const raw = res.data as unknown;
+        const serverProfile =
+          raw &&
+          typeof raw === 'object' &&
+          'data' in raw &&
+          (raw as { data?: UserProfile }).data &&
+          !('email' in raw)
+            ? (raw as { data: UserProfile }).data
+            : (raw as UserProfile);
+
+        return await applyLocalProfileCache(serverProfile);
+      } catch (err) {
+        // Only queue offline mutation if network failed (not 4xx validation error)
+        const status = (err as { status?: number })?.status;
+        if (status && status >= 400 && status < 500) {
+          throw err;
+        }
+      }
+    }
+
+    if (cached) {
+      if (cached.role === 'STUDENT' || cached.studentProfile?.id) {
+        await optimisticWrites.updateStudentProfile(
+          cached.studentProfile?.id,
+          cached.id,
+          payload
+        );
+      } else {
+        await optimisticWrites.updateUserProfile(
+          cached.id,
+          payload,
+          cached.studentProfile?.id
+        );
+      }
+      const updatedUser = await applyLocalProfileCache();
+      await useSyncStore.getState().refreshOutboxState();
+      if (useSyncStore.getState().isOnline) {
+        void syncEngine.syncNow({ silent: true });
+      }
+      return updatedUser;
     }
 
     const res = await apiClient.patch<UserProfile | { data?: UserProfile }>(

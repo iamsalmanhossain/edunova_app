@@ -59,9 +59,8 @@ export const teacherService = {
       totalPages: number;
     };
   }> {
-    const hasLocal = await localReadRepo.hasAnyLocalData();
     const isOnline = useSyncStore.getState().isOnline;
-    if (hasLocal || !isOnline) {
+    if (!isOnline) {
       return localReadRepo.getStudents(params);
     }
 
@@ -210,9 +209,8 @@ export const teacherService = {
     sessions: AttendanceSessionHistoryItem[];
     meta?: { total: number; page: number; limit: number; totalPages: number };
   }> {
-    const hasLocal = await localReadRepo.hasAnyLocalData();
-    const isOnline = useSyncStore.getState().isOnline;
-    if (hasLocal || !isOnline) {
+    const { isOnline, pendingCount } = useSyncStore.getState();
+    if (!isOnline || pendingCount > 0) {
       return localReadRepo.getTeacherAttendanceHistory(params);
     }
 
@@ -291,9 +289,8 @@ export const teacherService = {
   },
 
   async getAttendanceStats(): Promise<TeacherAttendanceStatsData> {
-    const hasLocal = await localReadRepo.hasAnyLocalData();
-    const isOnline = useSyncStore.getState().isOnline;
-    if (hasLocal || !isOnline) {
+    const { isOnline, pendingCount } = useSyncStore.getState();
+    if (!isOnline || pendingCount > 0) {
       return localReadRepo.getTeacherAttendanceStats();
     }
     try {
@@ -354,9 +351,8 @@ export const teacherService = {
     results: TeacherResultListItem[];
     meta?: { total: number; page: number; limit: number; totalPages: number };
   }> {
-    const hasLocal = await localReadRepo.hasAnyLocalData();
-    const isOnline = useSyncStore.getState().isOnline;
-    if (hasLocal || !isOnline) {
+    const { isOnline, pendingCount } = useSyncStore.getState();
+    if (!isOnline || pendingCount > 0) {
       return localReadRepo.getTeacherResults(params);
     }
 

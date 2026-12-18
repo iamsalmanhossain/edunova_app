@@ -125,17 +125,36 @@ export const syncEngine = {
           const batch = await outboxRepo.getPendingBatch(100);
           if (batch.length === 0) break;
 
-          const pushRes = await apiClient.post<SyncPushResponse>('/sync/push', {
-            mutations: batch.map((m) => ({
-              clientMutationId: m.clientMutationId,
-              action: m.action,
-              payload: m.payload,
-              clientTimestamp: m.clientTimestamp,
-            })),
-          });
+          let results: SyncPushResponse['results'] = [];
+          try {
+            const pushRes = await apiClient.post<SyncPushResponse>('/sync/push', {
+              mutations: batch.map((m) => ({
+                clientMutationId: m.clientMutationId,
+                action: m.action,
+                payload: m.payload,
+                clientTimestamp: m.clientTimestamp,
+              })),
+            });
 
-          const payload = unwrapData<SyncPushResponse>(pushRes);
-          const results = payload?.results || [];
+            const payload = unwrapData<SyncPushResponse>(pushRes);
+            results = payload?.results || [];
+          } catch (pushErr) {
+            // If /sync/push rejects a batch containing profile updates (e.g. 400/422),
+            // attempt direct PATCH /users/profile fallback for those profile mutations.
+            const recoveredIds: string[] = [];
+            for (const m of batch) {
+              if (await pushProfileFallback(m)) {
+                recoveredIds.push(m.clientMutationId);
+              }
+            }
+            if (recoveredIds.length > 0) {
+              await outboxRepo.removeByIds(recoveredIds);
+              if (recoveredIds.length === batch.length) {
+                continue;
+              }
+            }
+            throw pushErr;
+          }
           const appliedIds: string[] = [];
 
           for (const item of results) {
